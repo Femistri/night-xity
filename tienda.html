@@ -17,8 +17,8 @@
         #acceso-jugador button { margin:8px 8px 8px 0; padding:9px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
         #acceso-jugador button:disabled { opacity:.45; cursor:not-allowed; }
         #acceso-mensaje { margin-top:10px; color:#aaa; }
-        #boton-iniciar-sesion:disabled { opacity:.55; cursor:wait; }
-        #boton-iniciar-sesion.access-loading::before {
+        #boton-iniciar-sesion:disabled, #boton-crear-cuenta:disabled { opacity:.55; cursor:wait; }
+        #boton-iniciar-sesion.access-loading::before, #boton-crear-cuenta.access-loading::before {
             content:""; display:inline-block; width:10px; height:10px; margin-right:9px;
             border:2px solid rgba(0,255,156,.3); border-top-color:#00ff9c;
             border-radius:50%; vertical-align:-1px; animation:acceso-giro .8s linear infinite;
@@ -1816,7 +1816,13 @@ cargarTienda().finally(() => {
         }
     }, true);
 
-    document.getElementById("boton-crear-cuenta").addEventListener("click", async () => {
+    const botonCrearCuenta = document.getElementById("boton-crear-cuenta");
+    let creacionCuentaEnCurso = false;
+
+    botonCrearCuenta.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (creacionCuentaEnCurso) return;
+
         const email = document.getElementById("acceso-correo").value.trim();
         const password = document.getElementById("acceso-contrasena").value;
         if (!email || !password) {
@@ -1827,29 +1833,47 @@ cargarTienda().finally(() => {
             mensaje.textContent = "La contraseña debe tener al menos 8 caracteres.";
             return;
         }
+
+        creacionCuentaEnCurso = true;
+        const textoOriginal = botonCrearCuenta.textContent;
+        botonCrearCuenta.disabled = true;
+        botonCrearCuenta.classList.add("access-loading");
+        botonCrearCuenta.setAttribute("aria-busy", "true");
+        botonCrearCuenta.textContent = "CREANDO CUENTA...";
         mensaje.textContent = "Creando tu cuenta de jugador...";
-        const { data, error } = await supabaseClient.auth.signUp({
-            email,
-            password,
-            options: {
-                emailRedirectTo: "https://femistri.github.io/night-xity/tienda.html"
-            }
-        });
-        if (error) {
-            const detalle = /rate.*(?:limit|exceed)|too many requests/i.test(error.message)
-                ? "Supabase limitó temporalmente los intentos de alta por correo. Espera un poco antes de volver a intentarlo. No necesitas confirmar ni reenviar un correo."
-                : error.message;
-            mensaje.textContent = "No se pudo crear la cuenta: " + detalle;
-            return;
-        }
-        if (!data.session) {
-            mensaje.textContent = "No se inició una sesión automáticamente. Prueba iniciar sesión con este correo y contraseña; si no puedes, usa «Olvidé mi contraseña».";
-            return;
-        }
+
         try {
-            await cargarPersonajesAsignados();
+            const { data, error } = await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                    emailRedirectTo: "https://femistri.github.io/night-xity/tienda.html"
+                }
+            });
+            if (error) {
+                const detalle = /rate.*(?:limit|exceed)|too many requests/i.test(error.message)
+                    ? "Supabase limitó temporalmente los intentos de alta por correo. Espera un poco antes de volver a intentarlo. No necesitas confirmar ni reenviar un correo."
+                    : error.message;
+                mensaje.textContent = "No se pudo crear la cuenta: " + detalle;
+                return;
+            }
+            if (!data.session) {
+                mensaje.textContent = "No se inició una sesión automáticamente. Prueba iniciar sesión con este correo y contraseña; si no puedes, usa «Olvidé mi contraseña».";
+                return;
+            }
+            try {
+                await cargarPersonajesAsignados();
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
         } catch (error) {
-            mensaje.textContent = error.message;
+            mensaje.textContent = "No se pudo crear la cuenta: " + error.message;
+        } finally {
+            creacionCuentaEnCurso = false;
+            botonCrearCuenta.disabled = false;
+            botonCrearCuenta.classList.remove("access-loading");
+            botonCrearCuenta.removeAttribute("aria-busy");
+            botonCrearCuenta.textContent = textoOriginal;
         }
     });
 

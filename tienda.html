@@ -17,8 +17,8 @@
         #acceso-jugador button { margin:8px 8px 8px 0; padding:9px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
         #acceso-jugador button:disabled { opacity:.45; cursor:not-allowed; }
         #acceso-mensaje { margin-top:10px; color:#aaa; }
-        #boton-iniciar-sesion:disabled, #boton-crear-cuenta:disabled { opacity:.55; cursor:wait; }
-        #boton-iniciar-sesion.access-loading::before, #boton-crear-cuenta.access-loading::before {
+        #boton-iniciar-sesion:disabled, #boton-crear-cuenta:disabled, #boton-recuperar-contrasena:disabled { opacity:.55; cursor:wait; }
+        #boton-iniciar-sesion.access-loading::before, #boton-crear-cuenta.access-loading::before, #boton-recuperar-contrasena.access-loading::before {
             content:""; display:inline-block; width:10px; height:10px; margin-right:9px;
             border:2px solid rgba(0,255,156,.3); border-top-color:#00ff9c;
             border-radius:50%; vertical-align:-1px; animation:acceso-giro .8s linear infinite;
@@ -1922,23 +1922,46 @@ cargarTienda().finally(() => {
         }
     });
 
-    document.getElementById("boton-recuperar-contrasena").addEventListener("click", async () => {
-    const email = document.getElementById("acceso-correo").value.trim();
+    const botonRecuperarContrasena = document.getElementById("boton-recuperar-contrasena");
+    let recuperacionContrasenaEnCurso = false;
 
-    if (!email) {
-        mensaje.textContent = "Escribe el correo de la cuenta que quieres recuperar.";
-        return;
-    }
+    botonRecuperarContrasena.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (recuperacionContrasenaEnCurso) return;
 
-    mensaje.textContent = "Enviando instrucciones...";
-    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-        redirectTo: "https://femistri.github.io/night-xity/restablecer.html"
+        const email = document.getElementById("acceso-correo").value.trim();
+
+        if (!email) {
+            mensaje.textContent = "Escribe el correo de la cuenta que quieres recuperar.";
+            return;
+        }
+
+        recuperacionContrasenaEnCurso = true;
+        const textoOriginal = botonRecuperarContrasena.textContent;
+        botonRecuperarContrasena.disabled = true;
+        botonRecuperarContrasena.classList.add("access-loading");
+        botonRecuperarContrasena.setAttribute("aria-busy", "true");
+        botonRecuperarContrasena.textContent = "ENVIANDO INSTRUCCIONES...";
+        mensaje.textContent = "Enviando instrucciones...";
+
+        try {
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                redirectTo: "https://femistri.github.io/night-xity/restablecer.html"
+            });
+
+            mensaje.textContent = error
+                ? "No se pudo enviar: " + error.message
+                : "Si ese correo está registrado, recibirás un enlace para cambiar la contraseña.";
+        } catch (error) {
+            mensaje.textContent = "No se pudo enviar: " + (error?.message || "Error inesperado.");
+        } finally {
+            recuperacionContrasenaEnCurso = false;
+            botonRecuperarContrasena.disabled = false;
+            botonRecuperarContrasena.classList.remove("access-loading");
+            botonRecuperarContrasena.removeAttribute("aria-busy");
+            botonRecuperarContrasena.textContent = textoOriginal;
+        }
     });
-
-    mensaje.textContent = error
-        ? "No se pudo enviar: " + error.message
-        : "Si ese correo está registrado, recibirás un enlace para cambiar la contraseña.";
-});
     document.getElementById("boton-cerrar-sesion").addEventListener("click", async () => {
         const { error } = await supabaseClient.auth.signOut();
         if (error) {

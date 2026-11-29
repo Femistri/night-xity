@@ -160,7 +160,19 @@
       .pv-pair{grid-template-columns:repeat(2,minmax(0,1fr));}
       h1{letter-spacing:2px;}
     }
-  </style>
+  
+    @media(max-width:520px){
+      .nx-mobile-select{display:block;position:relative;width:100%;min-width:0;max-width:100%}
+      .nx-mobile-select > select{display:none !important}
+      .nx-mobile-select-trigger{display:block;width:100%;height:34px;min-width:0;padding:4px 3px;border:1px solid #53615e;background:#080b0c;color:var(--text);font:inherit;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+      .nx-mobile-select-trigger:disabled{opacity:.5;cursor:not-allowed}
+      .nx-mobile-select-menu{position:fixed;z-index:100000;width:min(75vw,320px);max-width:75vw;max-height:min(60vh,420px);overflow-y:auto;overscroll-behavior:contain;background:#101918;border:1px solid var(--acid);box-shadow:0 12px 32px #000d;padding:5px;display:grid;gap:4px}
+      .nx-mobile-select-menu[hidden]{display:none}
+      .nx-mobile-select-option{display:flex;align-items:center;min-height:44px;width:100%;padding:9px 12px;border:1px solid #364744;background:#172321;color:var(--text);font:inherit;font-size:15px;text-align:left;cursor:pointer;touch-action:manipulation}
+      .nx-mobile-select-option[aria-selected="true"]{border-color:var(--acid);color:var(--acid);background:#20342e}
+      .nx-mobile-select-option:disabled{opacity:.45;cursor:not-allowed}
+    }
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -808,6 +820,169 @@
       window.addEventListener('resize', () => { if (activeTarget && bubble && !bubble.hidden) positionBubble(activeTarget); });
       window.addEventListener('scroll', () => { if (activeTarget && bubble && !bubble.hidden) positionBubble(activeTarget); }, true);
       new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => { if (node.nodeType === 1) prepare(node); }))).observe(document.body, {childList:true,subtree:true});
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const media = window.matchMedia('(max-width:520px)');
+      const selectors = 'select[data-attribute],select[data-skill]';
+      let menu = null;
+      let active = null;
+      let wrappers = new Map();
+      let observers = new Map();
+
+      const ensureMenu = () => {
+        if (menu) return menu;
+        menu = document.createElement('div');
+        menu.className = 'nx-mobile-select-menu';
+        menu.hidden = true;
+        menu.setAttribute('role', 'listbox');
+        menu.addEventListener('click', event => {
+          const optionButton = event.target.closest('.nx-mobile-select-option');
+          if (!optionButton || !active) return;
+          const option = [...active.options].find(item => item.value === optionButton.dataset.value);
+          if (!option || option.disabled || active.disabled) return;
+          active.value = option.value;
+          active.dispatchEvent(new Event('change', { bubbles: true }));
+          syncTrigger(active);
+          closeMenu();
+        });
+        document.body.append(menu);
+        return menu;
+      };
+
+      const syncTrigger = select => {
+        const record = wrappers.get(select);
+        if (!record) return;
+        const selected = select.selectedOptions?.[0];
+        record.trigger.textContent = selected ? selected.textContent : '—';
+        record.trigger.disabled = select.disabled;
+        record.trigger.setAttribute('aria-expanded', String(active === select && !!menu && !menu.hidden));
+      };
+
+      const positionMenu = trigger => {
+        const popup = ensureMenu();
+        const rect = trigger.getBoundingClientRect();
+        const margin = 8;
+        const width = Math.min(window.innerWidth * .75, 320);
+        popup.style.width = `${width}px`;
+        popup.style.maxWidth = '75vw';
+        const left = Math.max(margin, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - margin));
+        popup.style.left = `${left}px`;
+        popup.style.top = '0px';
+        const height = Math.min(popup.scrollHeight, window.innerHeight * .60);
+        let top = rect.bottom + 6;
+        if (top + height > window.innerHeight - margin) top = rect.top - height - 6;
+        top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+        popup.style.top = `${top}px`;
+      };
+
+      const renderOptions = select => {
+        const popup = ensureMenu();
+        popup.replaceChildren();
+        [...select.options].forEach(option => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'nx-mobile-select-option';
+          button.setAttribute('role', 'option');
+          button.setAttribute('aria-selected', String(option.value === select.value));
+          button.disabled = option.disabled || select.disabled;
+          button.dataset.value = option.value;
+          button.textContent = option.textContent || '—';
+          popup.append(button);
+        });
+      };
+
+      const closeMenu = () => {
+        if (menu) menu.hidden = true;
+        if (active) syncTrigger(active);
+        active = null;
+      };
+
+      const openMenu = select => {
+        if (select.disabled) return;
+        active = select;
+        syncTrigger(select);
+        renderOptions(select);
+        const popup = ensureMenu();
+        popup.hidden = false;
+        wrappers.get(select)?.trigger.setAttribute('aria-expanded', 'true');
+        positionMenu(wrappers.get(select).trigger);
+        const selected = [...popup.children].find(button => button.dataset.value === select.value);
+        if (selected) selected.scrollIntoView({ block: 'nearest' });
+      };
+
+      const enhance = select => {
+        if (wrappers.has(select)) return;
+        const wrapper = document.createElement('span');
+        wrapper.className = 'nx-mobile-select';
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'nx-mobile-select-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-label', select.getAttribute('aria-label') || 'Seleccionar valor');
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.append(select, trigger);
+        const record = { wrapper, trigger };
+        wrappers.set(select, record);
+        syncTrigger(select);
+        trigger.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (active === select && menu && !menu.hidden) closeMenu();
+          else openMenu(select);
+        });
+        select.addEventListener('change', () => {
+          syncTrigger(select);
+          if (active === select && menu && !menu.hidden) renderOptions(select);
+        });
+        const observer = new MutationObserver(() => {
+          syncTrigger(select);
+          if (active === select && menu && !menu.hidden) {
+            renderOptions(select);
+            positionMenu(trigger);
+          }
+        });
+        observer.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'label', 'value'] });
+        observers.set(select, observer);
+      };
+
+      const teardown = () => {
+        closeMenu();
+        observers.forEach(observer => observer.disconnect());
+        observers.clear();
+        wrappers.forEach((record, select) => {
+          record.wrapper.parentNode.insertBefore(select, record.wrapper);
+          record.wrapper.remove();
+        });
+        wrappers.clear();
+        if (menu) { menu.remove(); menu = null; }
+      };
+
+      const activate = () => {
+        if (!media.matches) { teardown(); return; }
+        document.querySelectorAll(selectors).forEach(enhance);
+      };
+
+      document.addEventListener('pointerdown', event => {
+        if (!active) return;
+        const record = wrappers.get(active);
+        if (menu?.contains(event.target) || record?.wrapper.contains(event.target)) return;
+        closeMenu();
+      }, true);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && active) {
+          const previous = active;
+          closeMenu();
+          wrappers.get(previous)?.trigger.focus({ preventScroll: true });
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (active && menu && !menu.hidden) positionMenu(wrappers.get(active).trigger);
+      });
+      media.addEventListener?.('change', activate);
+      activate();
     })();
   </script>
 </body>

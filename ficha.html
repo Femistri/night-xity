@@ -138,10 +138,12 @@
     @media(max-width:520px){
       .wrap, .sheet, .panel, .attribute-grid, .attribute, .derived-grid, .skill-grid, .skill-slot, .facts, .fact {min-width:0;max-width:100%;}
       .attribute-grid{grid-template-columns:minmax(0,1fr);}
-      .attribute{grid-template-columns:minmax(42px,.7fr) minmax(0,1fr) 28px minmax(42px,.7fr);gap:5px;padding:7px;}
+      .attribute{grid-template-columns:42px 64px 28px 58px;justify-content:start;gap:5px;padding:7px;}
       .attribute-name{font-size:11px;letter-spacing:1px;}
+      .manual-select[data-attribute]{width:64px;min-width:64px;max-width:64px;padding:4px 2px;}
       .manual-select,.skill-select,.manual-text,.pv-input{min-width:0;max-width:100%;}
-      .skill-slot{grid-template-columns:minmax(0,1fr) 58px;gap:6px;}
+      .skill-slot{grid-template-columns:minmax(0,1fr) 54px;gap:6px;}
+      .skill-select{width:54px;min-width:54px;max-width:54px;padding:5px 2px;}
       .derived-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
       .pv-pair{grid-column:1/-1;}
       .entry,.entry-title,.entry-desc,.fact .value,.skill-guidance,.skill-save-note{overflow-wrap:anywhere;word-break:normal;}

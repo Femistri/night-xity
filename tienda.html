@@ -17,6 +17,13 @@
         #acceso-jugador button { margin:8px 8px 8px 0; padding:9px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
         #acceso-jugador button:disabled { opacity:.45; cursor:not-allowed; }
         #acceso-mensaje { margin-top:10px; color:#aaa; }
+        #boton-iniciar-sesion:disabled { opacity:.55; cursor:wait; }
+        #boton-iniciar-sesion.access-loading::before {
+            content:""; display:inline-block; width:10px; height:10px; margin-right:9px;
+            border:2px solid rgba(0,255,156,.3); border-top-color:#00ff9c;
+            border-radius:50%; vertical-align:-1px; animation:acceso-giro .8s linear infinite;
+        }
+        @keyframes acceso-giro { to { transform:rotate(360deg); } }
         #dm-store-notice { margin-bottom:18px; color:#aaa; }
         #dm-store-notice[hidden] { display:none; }
         #tienda-personaje-resumen { margin:14px 0; padding:12px 14px; border-left:3px solid #00ff9c; color:#00ff9c; }
@@ -1846,23 +1853,48 @@ cargarTienda().finally(() => {
         }
     });
 
-    document.getElementById("boton-iniciar-sesion").addEventListener("click", async () => {
+    const botonIniciarSesion = document.getElementById("boton-iniciar-sesion");
+    let inicioSesionEnCurso = false;
+
+    botonIniciarSesion.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (inicioSesionEnCurso) return;
+
         const email = document.getElementById("acceso-correo").value.trim();
         const password = document.getElementById("acceso-contrasena").value;
         if (!email || !password) {
             mensaje.textContent = "Escribe tu correo y contraseña.";
             return;
         }
-        mensaje.textContent = "Verificando acceso...";
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) {
-            mensaje.textContent = "No se pudo iniciar sesión: " + error.message;
-            return;
-        }
+
+        inicioSesionEnCurso = true;
+        const textoOriginal = botonIniciarSesion.textContent;
+        botonIniciarSesion.disabled = true;
+        botonIniciarSesion.classList.add("access-loading");
+        botonIniciarSesion.setAttribute("aria-busy", "true");
+        botonIniciarSesion.textContent = "VERIFICANDO ACCESO...";
+        mensaje.textContent = "Verificando acceso. Espera, por favor...";
+
         try {
-            await cargarPersonajesAsignados();
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                mensaje.textContent = "No se pudo iniciar sesión: " + error.message;
+                return;
+            }
+
+            try {
+                await cargarPersonajesAsignados();
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
         } catch (error) {
-            mensaje.textContent = error.message;
+            mensaje.textContent = "No se pudo completar el inicio de sesión: " + (error?.message || "Error inesperado.");
+        } finally {
+            inicioSesionEnCurso = false;
+            botonIniciarSesion.disabled = false;
+            botonIniciarSesion.classList.remove("access-loading");
+            botonIniciarSesion.removeAttribute("aria-busy");
+            botonIniciarSesion.textContent = textoOriginal;
         }
     });
 
@@ -1930,5 +1962,4 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
-
 

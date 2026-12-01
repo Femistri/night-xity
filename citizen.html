@@ -2737,23 +2737,74 @@ const escaparTalento = valor => String(valor ?? "")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
+const talentosBackupAlternativos = ["Lucha con X", "Músculos de acero"];
+const marcadorEleccionBackup = "Lucha con X o Músculos de acero";
+
 const talentosRequeridosPorClase = {
-    backup: ["Sexto sentido", "Lucha con X o Músculos de acero"],
-    data: ["Mente férrea", "Plugin"],
-    link: ["Contactos", "Pico de Oro"],
+    backup: ["Sexto sentido"],
+    data: ["Mente Férrea", "Plugin"],
+    link: ["Red de contactos", "Pico de oro"],
     microchip: ["Biomecánica", "Manitas"]
 };
-const keyClaseTalentos = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const talentosObligatoriosClase = clase => talentosRequeridosPorClase[keyClaseTalentos(clase)] || [];
+
+const keyClaseTalentos = value => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+const talentosObligatoriosClase = clase => {
+    const requeridos = [...(talentosRequeridosPorClase[keyClaseTalentos(clase)] || [])];
+
+    if (keyClaseTalentos(clase) === "backup" && talentoBackupPredeterminado) {
+        requeridos.push(talentoBackupPredeterminado);
+    }
+
+    return requeridos;
+};
+
+// Compatibilidad con nombres antiguos guardados por versiones previas de Citizen.
+const equivalenciasTalentos = {
+    "Mente férrea": "Mente Férrea",
+    "Contactos": "Red de contactos",
+    "Pico de Oro": "Pico de oro"
+};
+
+let huboNormalizacionTalentos = false;
+for (let i = 0; i < talentosCiudadano.length; i++) {
+    const nombreCanonico = equivalenciasTalentos[talentosCiudadano[i]];
+    if (nombreCanonico) {
+        talentosCiudadano[i] = nombreCanonico;
+        huboNormalizacionTalentos = true;
+    }
+}
+
+// El marcador antiguo no es un talento válido. Se conserva temporalmente
+// para que la persona pueda resolver la elección sin perder información.
+let requiereEleccionBackup = talentosCiudadano.includes(marcadorEleccionBackup);
+let talentoBackupPredeterminado = talentosCiudadano.find(nombre =>
+    talentosBackupAlternativos.includes(nombre)
+) || null;
+
 identidad.talentos = talentosCiudadano;
 let claseAnteriorTalentos = identidad.clase || personajeActivo.clase || "";
 const requiredTalentsInitially = talentosObligatoriosClase(claseAnteriorTalentos);
 const talentosAntesDeClase = [...talentosCiudadano];
-talentosCiudadano.splice(0, talentosCiudadano.length,
-    ...new Set([...requiredTalentsInitially, ...talentosAntesDeClase.filter(name => !requiredTalentsInitially.includes(name))]).values()
+
+talentosCiudadano.splice(
+    0,
+    talentosCiudadano.length,
+    ...new Set([
+        ...requiredTalentsInitially,
+        ...talentosAntesDeClase.filter(name => !requiredTalentsInitially.includes(name))
+    ]).values()
 );
+
 if (talentosCiudadano.length > 5) talentosCiudadano.splice(5);
-if (JSON.stringify(talentosAntesDeClase) !== JSON.stringify(talentosCiudadano)) {
+
+if (
+    huboNormalizacionTalentos ||
+    JSON.stringify(talentosAntesDeClase) !== JSON.stringify(talentosCiudadano)
+) {
     identidad.talentos = talentosCiudadano;
     programarGuardadoIdentidad();
 }
@@ -2761,14 +2812,37 @@ if (JSON.stringify(talentosAntesDeClase) !== JSON.stringify(talentosCiudadano)) 
 document.getElementById("citizen-class").addEventListener("change", event => {
     const nuevaClase = event.target.value;
     const anteriores = talentosObligatoriosClase(claseAnteriorTalentos);
+
+    if (keyClaseTalentos(nuevaClase) === "backup") {
+        talentoBackupPredeterminado = talentosCiudadano.find(nombre =>
+            talentosBackupAlternativos.includes(nombre)
+        ) || null;
+        requiereEleccionBackup = talentosCiudadano.includes(marcadorEleccionBackup);
+    } else {
+        talentoBackupPredeterminado = null;
+        requiereEleccionBackup = false;
+    }
+
     const nuevos = talentosObligatoriosClase(nuevaClase);
-    const opcionales = talentosCiudadano.filter(name => !anteriores.includes(name) && !nuevos.includes(name));
-    talentosCiudadano.splice(0, talentosCiudadano.length, ...new Set([...nuevos, ...opcionales]).values());
+    const opcionales = talentosCiudadano.filter(name =>
+        !anteriores.includes(name) &&
+        !nuevos.includes(name) &&
+        name !== marcadorEleccionBackup
+    );
+
+    talentosCiudadano.splice(
+        0,
+        talentosCiudadano.length,
+        ...new Set([...nuevos, ...opcionales]).values()
+    );
+
     if (talentosCiudadano.length > 5) talentosCiudadano.splice(5);
+
     identidad.clase = nuevaClase;
     identidad.talentos = talentosCiudadano;
     personajeActivo.clase = nuevaClase;
     claseAnteriorTalentos = nuevaClase;
+
     renderTalentos();
     programarGuardadoIdentidad();
 });
@@ -2777,78 +2851,108 @@ const talentosContainer =
     document.getElementById("citizen-talents");
 
 const renderTalentos = () => {
-
+    const esBackup = keyClaseTalentos(identidad.clase || personajeActivo.clase) === "backup";
     const requeridos = talentosObligatoriosClase(identidad.clase || personajeActivo.clase);
-    const seleccionados = [...new Set(talentosCiudadano)].map(nombre => [nombre, talentosCatalogo[nombre] || "TALENTO DE CLASE"]);
 
-    const disponibles =
-        Object.entries(talentosCatalogo)
-            .filter(([nombre]) =>
-                !talentosCiudadano.includes(nombre)
-            );
+    const seleccionados = [...new Set(talentosCiudadano)]
+        .filter(nombre => nombre !== marcadorEleccionBackup)
+        .map(nombre => [nombre, talentosCatalogo[nombre] || "TALENTO DE CLASE"]);
+
+    const disponibles = Object.entries(talentosCatalogo)
+        .filter(([nombre]) => !talentosCiudadano.includes(nombre));
+
+    const selectorBackup = esBackup && (requiereEleccionBackup || !talentoBackupPredeterminado)
+        ? `
+            <div style="margin:12px 0; padding:12px; border:1px solid #00ff9c;">
+                <strong>ELECCIÓN INICIAL DE BACKUP</strong>
+                <p style="margin:8px 0;">Elige uno de estos dos talentos para completar la selección predeterminada:</p>
+                ${talentosBackupAlternativos.map(nombre => `
+                    <label class="talent-choice">
+                        <input type="radio" name="backup-default-talent" value="${escaparTalento(nombre)}">
+                        <span>${escaparTalento(nombre)}</span>
+                    </label>
+                `).join("")}
+            </div>
+        `
+        : "";
 
     talentosContainer.innerHTML = `
+        ${selectorBackup}
 
         <div style="margin-bottom:16px;">
-
-            <strong>
-                SELECCIONADOS (${seleccionados.length})
-            </strong>
+            <strong>SELECCIONADOS (${seleccionados.length})</strong>
 
             ${
                 seleccionados.length > 0
-                    ? seleccionados.map(
-                        ([nombre, descripcion]) => `
-                            <label class="talent-choice">
-                                <input type="checkbox" value="${escaparTalento(nombre)}" checked
-                                    ${requeridos.includes(nombre) ? "disabled title=\"Talento asociado a la clase\"" : ""}>
-                                <details class="talent-info">
-                                    <summary>${escaparTalento(nombre)}</summary>
-                                    <small>${escaparTalento(descripcion)}</small>
-                                </details>
-                            </label>
-                        `
-                    ).join("")
-                    : `<div style="margin-top:8px;">NINGUNO</div>`
-            }
-
-        </div>
-
-        <hr>
-
-        <div style="margin-top:16px;">
-
-            <strong>
-                TODOS LOS TALENTOS
-            </strong>
-
-            ${
-                disponibles.map(
-                    ([nombre, descripcion]) => `
+                    ? seleccionados.map(([nombre, descripcion]) => `
                         <label class="talent-choice">
-                            <input type="checkbox" value="${escaparTalento(nombre)}">
+                            <input type="checkbox" value="${escaparTalento(nombre)}" checked
+                                ${requeridos.includes(nombre) ? "disabled title=\"Talento asociado a la clase\"" : ""}>
                             <details class="talent-info">
                                 <summary>${escaparTalento(nombre)}</summary>
                                 <small>${escaparTalento(descripcion)}</small>
                             </details>
                         </label>
-                    `
-                ).join("")
+                    `).join("")
+                    : `<div style="margin-top:8px;">NINGUNO</div>`
             }
+        </div>
 
+        <hr>
+
+        <div style="margin-top:16px;">
+            <strong>TODOS LOS TALENTOS</strong>
+
+            ${
+                disponibles.map(([nombre, descripcion]) => `
+                    <label class="talent-choice">
+                        <input type="checkbox" value="${escaparTalento(nombre)}">
+                        <details class="talent-info">
+                            <summary>${escaparTalento(nombre)}</summary>
+                            <small>${escaparTalento(descripcion)}</small>
+                        </details>
+                    </label>
+                `).join("")
+            }
         </div>
     `;
 
     talentosContainer
+        .querySelectorAll('input[name="backup-default-talent"]')
+        .forEach(radio => {
+            radio.addEventListener("change", () => {
+                const elegido = radio.value;
+
+                if (!talentosBackupAlternativos.includes(elegido)) return;
+
+                // Sustituye el marcador antiguo o registra la elección inicial.
+                const marcadorIndex = talentosCiudadano.indexOf(marcadorEleccionBackup);
+                if (marcadorIndex !== -1) talentosCiudadano.splice(marcadorIndex, 1);
+
+                if (!talentosCiudadano.includes(elegido)) {
+                    if (talentosCiudadano.length >= 5) {
+                        alert("No hay espacio para la elección predeterminada: máximo 5 talentos.");
+                        renderTalentos();
+                        return;
+                    }
+                    talentosCiudadano.push(elegido);
+                }
+
+                talentoBackupPredeterminado = elegido;
+                requiereEleccionBackup = false;
+                identidad.talentos = [...talentosCiudadano];
+                renderTalentos();
+                programarGuardadoIdentidad();
+            });
+        });
+
+    talentosContainer
         .querySelectorAll('input[type="checkbox"]')
         .forEach(checkbox => {
-
             checkbox.addEventListener("change", () => {
-
                 const nombre = checkbox.value;
 
                 if (checkbox.checked) {
-
                     if (talentosCiudadano.length >= 5) {
                         checkbox.checked = false;
                         alert("Máximo 5 talentos.");
@@ -2858,15 +2962,9 @@ const renderTalentos = () => {
                     if (!talentosCiudadano.includes(nombre)) {
                         talentosCiudadano.push(nombre);
                     }
-
                 } else {
-
-                    const indice =
-                        talentosCiudadano.indexOf(nombre);
-
-                    if (indice !== -1) {
-                        talentosCiudadano.splice(indice, 1);
-                    }
+                    const indice = talentosCiudadano.indexOf(nombre);
+                    if (indice !== -1) talentosCiudadano.splice(indice, 1);
                 }
 
                 renderTalentos();

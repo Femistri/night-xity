@@ -1903,9 +1903,11 @@ const ciudadano = {
             personajeActivo.nombre_clave
             || ficha.identidad?.nombre_clave
             || "SIN NOMBRE",
+        // La columna personajes.clase es la fuente autoritativa de la clase.
+        // ficha.identidad.clase puede conservar un valor anterior de versiones previas.
         clase:
-            ficha.identidad?.clase
-            || personajeActivo.clase
+            personajeActivo.clase
+            || ficha.identidad?.clase
             || ""
     },
     economia: {

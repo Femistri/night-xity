@@ -29,6 +29,7 @@
         #tienda-personaje-resumen { margin:14px 0; padding:12px 14px; border-left:3px solid #00ff9c; color:#00ff9c; }
         #tienda-personaje-resumen[hidden] { display:none; }
         #tienda-saldo { display:block; margin-top:5px; color:#eee; font-size:1.35rem; }
+        #tienda-saldo.negative { color:#ff4d5a; }
         #tienda-economia-titulo { margin-bottom:6px; color:#999; font-size:11px; letter-spacing:2px; }
         .details-close { display:block; margin:18px 0 6px auto; padding:8px 12px; border:1px solid #00ff9c; background:transparent; color:#00ff9c; cursor:pointer; font:inherit; font-size:12px; letter-spacing:1px; }
         .dm-purchase-target { margin:14px 0; padding:12px 14px; border-left:3px solid #00ff9c; color:#00ff9c; font-size:13px; letter-spacing:1px; line-height:1.5; }
@@ -998,6 +999,7 @@ cargarTienda().finally(() => {
             resumenPersonaje.hidden = true;
             nombreResumenPersonaje.textContent = "";
             saldoResumenPersonaje.textContent = "";
+            saldoResumenPersonaje.classList.remove("negative");
             return;
         }
         const opcion = selectorPersonaje.selectedOptions[0];
@@ -1023,6 +1025,7 @@ cargarTienda().finally(() => {
             console.warn("No se pudo calcular el saldo con el motor económico; se usó el historial de la ficha.", error);
         }
         saldoResumenPersonaje.textContent = `SALDO DISPONIBLE: ${saldo.toLocaleString("es-MX")} CORPOS`;
+        saldoResumenPersonaje.classList.toggle("negative", saldo < 0);
         resumenPersonaje.hidden = false;
         actualizarDestinoCompraDM();
     }
@@ -2009,4 +2012,3 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
-

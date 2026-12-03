@@ -742,7 +742,7 @@
                 </div>
 
              <select class="value" id="citizen-class" disabled>
-    <option value="" selected disabled>CARGANDO CLASE...</option>
+     <option value="" selected disabled>CARGANDO CLASE...</option>
     <option value="Link">Link</option>
     <option value="Data">Data</option>
     <option value="Microchip">Microchip</option>
@@ -1542,22 +1542,26 @@ if (!Array.isArray(catalogo.items)) {
         .flat()
         .filter(item => item && typeof item === "object");
 }
+if (!Array.isArray(catalogo.items)) catalogo.items = [];
 
 const personajeActivo =
     personajesAsignados.find(personaje => personaje.id === personajeGuardado)
     || personajesAsignados[0];
 
-// Mostrar la clase real tan pronto como se identifica el personaje.
-// personajes.clase es la fuente principal; la ficha queda como respaldo.
+// La clase se muestra desde el registro principal del personaje, sin esperar
+// a que terminen las consultas secundarias de Citizen.
 const selectorClaseInicial = document.getElementById("citizen-class");
-const claseInicial =
-    personajeActivo.clase ||
-    personajeActivo.ficha?.identidad?.clase ||
-    "";
-
-if (selectorClaseInicial && claseInicial) {
-    selectorClaseInicial.value = claseInicial;
-    selectorClaseInicial.disabled = false;
+const claseInicial = String(
+    personajeActivo.clase || personajeActivo.ficha?.identidad?.clase || ""
+).trim();
+if (selectorClaseInicial) {
+    if (claseInicial) {
+        selectorClaseInicial.value = claseInicial;
+        selectorClaseInicial.disabled = false;
+    } else {
+        selectorClaseInicial.value = "";
+        selectorClaseInicial.disabled = true;
+    }
 }
 
 const cargarIngresosCiudadano = async personajeId => {
@@ -1927,8 +1931,7 @@ const ciudadano = {
             personajeActivo.nombre_clave
             || ficha.identidad?.nombre_clave
             || "SIN NOMBRE",
-        // La clase del registro de personaje es la fuente principal.
-        // La ficha funciona como respaldo para registros antiguos.
+        // personajes.clase es la fuente autoritativa; la ficha queda como respaldo.
         clase:
             personajeActivo.clase
             || ficha.identidad?.clase
@@ -2059,10 +2062,37 @@ window.addEventListener("beforeunload", event => {
 const estadoEconomico =
     MotorEconomico.crearEstadoInicial(ciudadano);
 
+// Citizen admite los dos formatos persistidos: inventario por IDs y detalle
+// de instancias. Completa los arreglos de IDs desde el detalle sin duplicar.
 estadoEconomico.inventario_detallado =
     Array.isArray(ficha.inventario_detallado)
         ? ficha.inventario_detallado
         : [];
+
+const categoriaPorNombre = {
+    Implantes: "implantes",
+    Programas: "programas",
+    Armas: "armas",
+    Accesorios: "accesorios",
+    Blindajes: "blindajes",
+    Terminales: "terminales",
+    MediCare: "medicare",
+    Drogas: "drogas",
+    Vehiculos: "vehiculos",
+    Vehículos: "vehiculos",
+    Varios: "varios",
+    Cotidiano: "cotidiano"
+};
+
+estadoEconomico.inventario_detallado.forEach(objeto => {
+    if (!objeto || typeof objeto !== "object") return;
+    const categoria = categoriaPorNombre[objeto.categoria];
+    if (!categoria) return;
+    const id = objeto.catalogo_id || objeto.id_catalogo || objeto.id;
+    if (id && !estadoEconomico.inventario[categoria].includes(id)) {
+        estadoEconomico.inventario[categoria].push(id);
+    }
+});
 
 const categoriasInventario = [
     "implantes",
@@ -2676,10 +2706,7 @@ if (elementoNombre) {
 }
        const selectorClase = document.getElementById("citizen-class");
 if (selectorClase) {
-    const claseCargada =
-        identidad.clase ||
-        personajeActivo.clase ||
-        "";
+    const claseCargada = identidad.clase || personajeActivo.clase || "";
     if (claseCargada) {
         selectorClase.value = claseCargada;
         selectorClase.disabled = false;

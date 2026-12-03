@@ -1904,8 +1904,8 @@ const ciudadano = {
             || ficha.identidad?.nombre_clave
             || "SIN NOMBRE",
         clase:
-            personajeActivo.clase
-            || ficha.identidad?.clase
+            ficha.identidad?.clase
+            || personajeActivo.clase
             || ""
     },
     economia: {
@@ -2566,9 +2566,9 @@ if (esDM) {
     const mensajeEventosGlobal = document.getElementById("dm-event-message");
     panelEventosGlobal.hidden = false;
 
-    if (errorSolicitudesEventosGlobal) {
+    if (errorSolicitudesEventosGlobales) {
         listaEventosGlobal.textContent =
-            "No se pudieron cargar las solicitudes de eventos: " + errorSolicitudesEventosGlobal.message;
+            "No se pudieron cargar las solicitudes de eventos: " + errorSolicitudesEventosGlobales.message;
     } else {
         const pendientes = solicitudesEventosGlobales || [];
         panelEventosGlobal.open = pendientes.length > 0;
@@ -2851,108 +2851,78 @@ const talentosContainer =
     document.getElementById("citizen-talents");
 
 const renderTalentos = () => {
-    const esBackup = keyClaseTalentos(identidad.clase || personajeActivo.clase) === "backup";
+
     const requeridos = talentosObligatoriosClase(identidad.clase || personajeActivo.clase);
+    const seleccionados = [...new Set(talentosCiudadano)].map(nombre => [nombre, talentosCatalogo[nombre] || "TALENTO DE CLASE"]);
 
-    const seleccionados = [...new Set(talentosCiudadano)]
-        .filter(nombre => nombre !== marcadorEleccionBackup)
-        .map(nombre => [nombre, talentosCatalogo[nombre] || "TALENTO DE CLASE"]);
-
-    const disponibles = Object.entries(talentosCatalogo)
-        .filter(([nombre]) => !talentosCiudadano.includes(nombre));
-
-    const selectorBackup = esBackup && (requiereEleccionBackup || !talentoBackupPredeterminado)
-        ? `
-            <div style="margin:12px 0; padding:12px; border:1px solid #00ff9c;">
-                <strong>ELECCIÓN INICIAL DE BACKUP</strong>
-                <p style="margin:8px 0;">Elige uno de estos dos talentos para completar la selección predeterminada:</p>
-                ${talentosBackupAlternativos.map(nombre => `
-                    <label class="talent-choice">
-                        <input type="radio" name="backup-default-talent" value="${escaparTalento(nombre)}">
-                        <span>${escaparTalento(nombre)}</span>
-                    </label>
-                `).join("")}
-            </div>
-        `
-        : "";
+    const disponibles =
+        Object.entries(talentosCatalogo)
+            .filter(([nombre]) =>
+                !talentosCiudadano.includes(nombre)
+            );
 
     talentosContainer.innerHTML = `
-        ${selectorBackup}
 
         <div style="margin-bottom:16px;">
-            <strong>SELECCIONADOS (${seleccionados.length})</strong>
+
+            <strong>
+                SELECCIONADOS (${seleccionados.length})
+            </strong>
 
             ${
                 seleccionados.length > 0
-                    ? seleccionados.map(([nombre, descripcion]) => `
-                        <label class="talent-choice">
-                            <input type="checkbox" value="${escaparTalento(nombre)}" checked
-                                ${requeridos.includes(nombre) ? "disabled title=\"Talento asociado a la clase\"" : ""}>
-                            <details class="talent-info">
-                                <summary>${escaparTalento(nombre)}</summary>
-                                <small>${escaparTalento(descripcion)}</small>
-                            </details>
-                        </label>
-                    `).join("")
+                    ? seleccionados.map(
+                        ([nombre, descripcion]) => `
+                            <label class="talent-choice">
+                                <input type="checkbox" value="${escaparTalento(nombre)}" checked
+                                    ${requeridos.includes(nombre) ? "disabled title=\"Talento asociado a la clase\"" : ""}>
+                                <details class="talent-info">
+                                    <summary>${escaparTalento(nombre)}</summary>
+                                    <small>${escaparTalento(descripcion)}</small>
+                                </details>
+                            </label>
+                        `
+                    ).join("")
                     : `<div style="margin-top:8px;">NINGUNO</div>`
             }
+
         </div>
 
         <hr>
 
         <div style="margin-top:16px;">
-            <strong>TODOS LOS TALENTOS</strong>
+
+            <strong>
+                TODOS LOS TALENTOS
+            </strong>
 
             ${
-                disponibles.map(([nombre, descripcion]) => `
-                    <label class="talent-choice">
-                        <input type="checkbox" value="${escaparTalento(nombre)}">
-                        <details class="talent-info">
-                            <summary>${escaparTalento(nombre)}</summary>
-                            <small>${escaparTalento(descripcion)}</small>
-                        </details>
-                    </label>
-                `).join("")
+                disponibles.map(
+                    ([nombre, descripcion]) => `
+                        <label class="talent-choice">
+                            <input type="checkbox" value="${escaparTalento(nombre)}">
+                            <details class="talent-info">
+                                <summary>${escaparTalento(nombre)}</summary>
+                                <small>${escaparTalento(descripcion)}</small>
+                            </details>
+                        </label>
+                    `
+                ).join("")
             }
+
         </div>
     `;
 
     talentosContainer
-        .querySelectorAll('input[name="backup-default-talent"]')
-        .forEach(radio => {
-            radio.addEventListener("change", () => {
-                const elegido = radio.value;
-
-                if (!talentosBackupAlternativos.includes(elegido)) return;
-
-                // Sustituye el marcador antiguo o registra la elección inicial.
-                const marcadorIndex = talentosCiudadano.indexOf(marcadorEleccionBackup);
-                if (marcadorIndex !== -1) talentosCiudadano.splice(marcadorIndex, 1);
-
-                if (!talentosCiudadano.includes(elegido)) {
-                    if (talentosCiudadano.length >= 5) {
-                        alert("No hay espacio para la elección predeterminada: máximo 5 talentos.");
-                        renderTalentos();
-                        return;
-                    }
-                    talentosCiudadano.push(elegido);
-                }
-
-                talentoBackupPredeterminado = elegido;
-                requiereEleccionBackup = false;
-                identidad.talentos = [...talentosCiudadano];
-                renderTalentos();
-                programarGuardadoIdentidad();
-            });
-        });
-
-    talentosContainer
         .querySelectorAll('input[type="checkbox"]')
         .forEach(checkbox => {
+
             checkbox.addEventListener("change", () => {
+
                 const nombre = checkbox.value;
 
                 if (checkbox.checked) {
+
                     if (talentosCiudadano.length >= 5) {
                         checkbox.checked = false;
                         alert("Máximo 5 talentos.");
@@ -2962,9 +2932,15 @@ const renderTalentos = () => {
                     if (!talentosCiudadano.includes(nombre)) {
                         talentosCiudadano.push(nombre);
                     }
+
                 } else {
-                    const indice = talentosCiudadano.indexOf(nombre);
-                    if (indice !== -1) talentosCiudadano.splice(indice, 1);
+
+                    const indice =
+                        talentosCiudadano.indexOf(nombre);
+
+                    if (indice !== -1) {
+                        talentosCiudadano.splice(indice, 1);
+                    }
                 }
 
                 renderTalentos();

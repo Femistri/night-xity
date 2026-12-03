@@ -2778,12 +2778,19 @@ for (let i = 0; i < talentosCiudadano.length; i++) {
     }
 }
 
-// El marcador antiguo no es un talento válido. Se conserva temporalmente
-// para que la persona pueda resolver la elección sin perder información.
-let requiereEleccionBackup = talentosCiudadano.includes(marcadorEleccionBackup);
+// El marcador antiguo no es un talento: se retira del arreglo y se
+// convierte en una solicitud visible para elegir el talento inicial Backup.
+const marcadorBackupAnterior = talentosCiudadano.includes(marcadorEleccionBackup);
+if (marcadorBackupAnterior) {
+    for (let i = talentosCiudadano.length - 1; i >= 0; i--) {
+        if (talentosCiudadano[i] === marcadorEleccionBackup) talentosCiudadano.splice(i, 1);
+    }
+}
 let talentoBackupPredeterminado = talentosCiudadano.find(nombre =>
     talentosBackupAlternativos.includes(nombre)
 ) || null;
+let requiereEleccionBackup = keyClaseTalentos(identidad.clase || personajeActivo.clase) === "backup"
+    && !talentoBackupPredeterminado;
 
 identidad.talentos = talentosCiudadano;
 let claseAnteriorTalentos = identidad.clase || personajeActivo.clase || "";
@@ -2803,6 +2810,7 @@ if (talentosCiudadano.length > 5) talentosCiudadano.splice(5);
 
 if (
     huboNormalizacionTalentos ||
+    marcadorBackupAnterior ||
     JSON.stringify(talentosAntesDeClase) !== JSON.stringify(talentosCiudadano)
 ) {
     identidad.talentos = talentosCiudadano;
@@ -2817,7 +2825,7 @@ document.getElementById("citizen-class").addEventListener("change", event => {
         talentoBackupPredeterminado = talentosCiudadano.find(nombre =>
             talentosBackupAlternativos.includes(nombre)
         ) || null;
-        requiereEleccionBackup = talentosCiudadano.includes(marcadorEleccionBackup);
+        requiereEleccionBackup = !talentoBackupPredeterminado;
     } else {
         talentoBackupPredeterminado = null;
         requiereEleccionBackup = false;
@@ -2862,6 +2870,18 @@ const renderTalentos = () => {
             );
 
     talentosContainer.innerHTML = `
+        ${requiereEleccionBackup && keyClaseTalentos(identidad.clase || personajeActivo.clase) === "backup" ? `
+            <div class="item" style="margin-bottom:16px;">
+                <strong>ELECCIÓN INICIAL BACKUP</strong>
+                <p class="item-info">Elige uno de estos talentos para completar la configuración inicial de Backup. Más adelante podrás adquirir el otro.</p>
+                ${talentosBackupAlternativos.map(nombre => `
+                    <label class="talent-choice">
+                        <input type="radio" name="citizen-backup-choice" value="${escaparTalento(nombre)}">
+                        <span class="talent-info"><strong>${escaparTalento(nombre)}</strong><small>${escaparTalento(talentosCatalogo[nombre] || "TALENTO")}</small></span>
+                    </label>
+                `).join("")}
+            </div>
+        ` : ""}
 
         <div style="margin-bottom:16px;">
 
@@ -2912,6 +2932,22 @@ const renderTalentos = () => {
 
         </div>
     `;
+
+    talentosContainer
+        .querySelectorAll('input[name="citizen-backup-choice"]')
+        .forEach(radio => {
+            radio.addEventListener("change", () => {
+                if (!radio.checked) return;
+                const elegido = radio.value;
+                if (!talentosBackupAlternativos.includes(elegido)) return;
+                talentoBackupPredeterminado = elegido;
+                requiereEleccionBackup = false;
+                if (!talentosCiudadano.includes(elegido)) talentosCiudadano.push(elegido);
+                identidad.talentos = talentosCiudadano;
+                renderTalentos();
+                programarGuardadoIdentidad();
+            });
+        });
 
     talentosContainer
         .querySelectorAll('input[type="checkbox"]')

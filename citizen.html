@@ -2923,6 +2923,8 @@ const renderTalentos = () => {
 
     const requeridos = talentosObligatoriosClase(identidad.clase || personajeActivo.clase);
     const seleccionados = [...new Set(talentosCiudadano)].map(nombre => [nombre, talentosCatalogo[nombre] || "TALENTO DE CLASE"]);
+    const talentosDeClase = seleccionados.filter(([nombre]) => requeridos.includes(nombre));
+    const talentosDesarrollados = seleccionados.filter(([nombre]) => !requeridos.includes(nombre));
 
     const disponibles =
         Object.entries(talentosCatalogo)
@@ -2945,18 +2947,13 @@ const renderTalentos = () => {
         ` : ""}
 
         <div style="margin-bottom:16px;">
-
-            <strong>
-                SELECCIONADOS (${seleccionados.length})
-            </strong>
-
+            <strong>DE CLASE (${talentosDeClase.length})</strong>
             ${
-                seleccionados.length > 0
-                    ? seleccionados.map(
+                talentosDeClase.length > 0
+                    ? talentosDeClase.map(
                         ([nombre, descripcion]) => `
                             <label class="talent-choice">
-                                <input type="checkbox" value="${escaparTalento(nombre)}" checked
-                                    ${requeridos.includes(nombre) ? "disabled title=\"Talento asociado a la clase\"" : ""}>
+                                <input type="checkbox" value="${escaparTalento(nombre)}" checked disabled title="Talento asociado a la clase">
                                 <details class="talent-info">
                                     <summary>${escaparTalento(nombre)}</summary>
                                     <small>${escaparTalento(descripcion)}</small>
@@ -2966,17 +2963,33 @@ const renderTalentos = () => {
                     ).join("")
                     : `<div style="margin-top:8px;">NINGUNO</div>`
             }
+        </div>
 
+        <hr>
+
+        <div style="margin-bottom:16px;">
+            <strong>DESARROLLADOS (${talentosDesarrollados.length})</strong>
+            ${
+                talentosDesarrollados.length > 0
+                    ? talentosDesarrollados.map(
+                        ([nombre, descripcion]) => `
+                            <label class="talent-choice">
+                                <input type="checkbox" value="${escaparTalento(nombre)}" checked>
+                                <details class="talent-info">
+                                    <summary>${escaparTalento(nombre)}</summary>
+                                    <small>${escaparTalento(descripcion)}</small>
+                                </details>
+                            </label>
+                        `
+                    ).join("")
+                    : `<div style="margin-top:8px;">NINGUNO</div>`
+            }
         </div>
 
         <hr>
 
         <div style="margin-top:16px;">
-
-            <strong>
-                TODOS LOS TALENTOS
-            </strong>
-
+            <strong>TODOS LOS TALENTOS</strong>
             ${
                 disponibles.map(
                     ([nombre, descripcion]) => `
@@ -2990,7 +3003,6 @@ const renderTalentos = () => {
                     `
                 ).join("")
             }
-
         </div>
     `;
 

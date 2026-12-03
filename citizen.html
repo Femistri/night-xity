@@ -1534,8 +1534,8 @@ const [datosCiudadanos, catalogo, saludMental, gastosVida] =
         )
     ]);
 
-// Compatibilidad entre el JSON maestro (organizado por "categorias")
-// y las funciones de Citizen que consultan "catalogo.items".
+// El catálogo publicado puede venir agrupado por categorías o como una lista plana.
+// Citizen utiliza catalogo.items en varias secciones; normalizamos sin alterar los datos.
 if (!Array.isArray(catalogo.items)) {
     catalogo.items = Object.values(catalogo.categorias || {})
         .flat()
@@ -1765,6 +1765,8 @@ const { data: solicitudesEventosGlobales, error: errorSolicitudesEventosGlobales
         .order("fecha_solicitud", { ascending: true })
         .limit(50)
     : { data: [], error: null };
+// Alias de compatibilidad: algunas versiones anteriores usaban el nombre singular.
+const errorSolicitudesEventosGlobal = errorSolicitudesEventosGlobales;
 const viviendasCatalogo = gastosVida.vivienda || [];
 const nombreVivienda = id =>
     viviendasCatalogo.find(vivienda => vivienda.id === id)?.descripcion || id;
@@ -1911,11 +1913,11 @@ const ciudadano = {
             personajeActivo.nombre_clave
             || ficha.identidad?.nombre_clave
             || "SIN NOMBRE",
-        // La columna personajes.clase es la fuente autoritativa de la clase.
-        // ficha.identidad.clase puede conservar un valor anterior de versiones previas.
+        // Conserva la clase de la ficha del personaje cuando existe; algunas fichas
+        // anteriores tienen una clase correcta aunque personajes.clase conserve "Link".
         clase:
-            personajeActivo.clase
-            || ficha.identidad?.clase
+            ficha.identidad?.clase
+            || personajeActivo.clase
             || ""
     },
     economia: {
@@ -2683,59 +2685,52 @@ const taras = ciudadanos.tara_sintetica || {};
 
 const tarasCiudadano =
     Array.isArray(identidad.tara_sintetica)
-        ? [...identidad.tara_sintetica]
+        ? identidad.tara_sintetica
         : [];
 
-const renderTara = () => {
-    const entradasTaras = Object.entries(taras);
-    const tarasSeleccionadas = entradasTaras
-        .filter(([nombre]) => tarasCiudadano.includes(nombre));
-    const tarasDisponibles = entradasTaras
-        .filter(([nombre]) => !tarasCiudadano.includes(nombre));
+const renderTara = ([nombre, descripcion]) => `
+    <label style="display:block; margin:8px 0;">
+        <input type="checkbox" value="${escaparHTML(nombre)}"
+            ${tarasCiudadano.includes(nombre) ? "checked" : ""}>
+        <strong>${escaparHTML(nombre)}</strong>
+        <br>
+        <small>${escaparHTML(descripcion)}</small>
+    </label>
+`;
 
-    const crearOpcionTara = ([nombre, descripcion]) => `
-        <label style="display:block; margin:8px 0;">
-            <input
-                type="checkbox"
-                value="${escaparHTML(nombre)}"
-                ${tarasCiudadano.includes(nombre) ? "checked" : ""}
-            >
-            <strong>${escaparHTML(nombre)}</strong>
-            <br>
-            <small>${escaparHTML(descripcion)}</small>
-        </label>
-    `;
+const renderTaras = () => {
+    const tarasSeleccionadas = Object.entries(taras)
+        .filter(([nombre]) => tarasCiudadano.includes(nombre));
+    const tarasDisponibles = Object.entries(taras)
+        .filter(([nombre]) => !tarasCiudadano.includes(nombre));
 
     taraContainer.innerHTML = `
         <strong>SELECCIONADAS (${tarasSeleccionadas.length})</strong>
         ${tarasSeleccionadas.length
-            ? tarasSeleccionadas.map(crearOpcionTara).join("")
+            ? tarasSeleccionadas.map(renderTara).join("")
             : "<div>NINGUNA</div>"
         }
         <hr>
         <strong>TODAS LAS DEMÁS</strong>
-        ${tarasDisponibles.map(crearOpcionTara).join("")}
+        ${tarasDisponibles.map(renderTara).join("")}
     `;
 
     taraContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
         checkbox.addEventListener("change", () => {
             const nombre = checkbox.value;
-            if (checkbox.checked && !tarasCiudadano.includes(nombre)) {
-                tarasCiudadano.push(nombre);
-            } else if (!checkbox.checked) {
+            if (checkbox.checked && !tarasCiudadano.includes(nombre)) tarasCiudadano.push(nombre);
+            if (!checkbox.checked) {
                 const index = tarasCiudadano.indexOf(nombre);
                 if (index !== -1) tarasCiudadano.splice(index, 1);
             }
-
             identidad.tara_sintetica = [...tarasCiudadano];
             programarGuardadoIdentidad();
-            renderTara();
+            renderTaras();
         });
     });
 };
 
-renderTara();
-
+renderTaras();
         /* =========================
            TALENTOS
            ========================= */

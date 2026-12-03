@@ -499,7 +499,7 @@
     function refreshDerived(){
       refreshSessionPV();
       ATTRIBUTES.forEach(attribute=>$(`modifier-${attribute}`).textContent=modifier($(`attribute-${attribute}`).value));
-      const identity=active?.ficha?.identidad||{};const key=classKey(active?.clase||identity.clase);const level=Number($("character-level").value||1);const [attack,institute]=(ADVANCEMENT[key]||[])[level-1]||[null,null];
+      const identity=active?.ficha?.identidad||{};const key=classKey(identity.clase||active?.clase);const level=Number($("character-level").value||1);const [attack,institute]=(ADVANCEMENT[key]||[])[level-1]||[null,null];
       $("indicator-atq").textContent=attack==null?"—":signed(attack);$("indicator-ins").textContent=institute==null?"—":signed(institute);$("indicator-da").textContent=CLASS_RULES[key]?.da||"—";$("indicator-pow").textContent=$("soul-points").textContent||"—";
       const talents=CLASS_RULES[key]?.talents||[];$("class-talents-list").innerHTML=talents.length?talents.map(talent=>`<span class="tag active talent-help" data-help="${safe(talentDescription(talent)||"Sin descripción registrada para este talento.")}" tabindex="0" role="button" aria-label="${safe(talent)}: consultar explicación">${safe(talent)}</span>`).join(""):`<div class="empty">CLASE SIN REGISTRO</div>`;
       $("class-talents").textContent=key?`DA ${CLASS_RULES[key].da} · TALENTOS DE CLASE: ${talents.join(" · ")}`:"Clase sin registro";
@@ -660,7 +660,7 @@
     }
     async function render(isDM){
       if(!active)return;
-      const ficha=active.ficha||{}, identity={...(ficha.identidad||{}),nombre_clave:active.nombre_clave||ficha.identidad?.nombre_clave||"SIN NOMBRE",nombre_jugador:active.nombre_jugador||ficha.identidad?.nombre_jugador||"",clase:active.clase||ficha.identidad?.clase||""};
+      const ficha=active.ficha||{}, identity={...(ficha.identidad||{}),nombre_clave:active.nombre_clave||ficha.identidad?.nombre_clave||"SIN NOMBRE",nombre_jugador:active.nombre_jugador||ficha.identidad?.nombre_jugador||"",clase:ficha.identidad?.clase||active.clase||""};
       const person={...ficha,identidad:identity,economia:{...(ficha.economia||{}),saldo_inicial:Number(ficha.economia?.saldo_inicial||0),movimientos:Array.isArray(ficha.economia?.movimientos)?ficha.economia.movimientos:[]},inventario:ficha.inventario||{}};
       const state=MotorEconomico.crearEstadoInicial(person), items=Array.isArray(ficha.inventario_detallado)?ficha.inventario_detallado:[];
       $("status").textContent=isDM?"Modo Arquitecto // puedes corregir nivel, atributos y PV":"Ficha sincronizada desde Citizen Net // puedes editar nivel, atributos y PV";

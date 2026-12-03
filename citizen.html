@@ -1534,6 +1534,14 @@ const [datosCiudadanos, catalogo, saludMental, gastosVida] =
         )
     ]);
 
+// Compatibilidad entre el JSON maestro (organizado por "categorias")
+// y las funciones de Citizen que consultan "catalogo.items".
+if (!Array.isArray(catalogo.items)) {
+    catalogo.items = Object.values(catalogo.categorias || {})
+        .flat()
+        .filter(item => item && typeof item === "object");
+}
+
 const personajeActivo =
     personajesAsignados.find(personaje => personaje.id === personajeGuardado)
     || personajesAsignados[0];
@@ -2675,53 +2683,59 @@ const taras = ciudadanos.tara_sintetica || {};
 
 const tarasCiudadano =
     Array.isArray(identidad.tara_sintetica)
-        ? identidad.tara_sintetica
+        ? [...identidad.tara_sintetica]
         : [];
 
-const tarasSeleccionadas = Object.entries(taras)
-    .filter(([nombre]) => tarasCiudadano.includes(nombre));
+const renderTara = () => {
+    const entradasTaras = Object.entries(taras);
+    const tarasSeleccionadas = entradasTaras
+        .filter(([nombre]) => tarasCiudadano.includes(nombre));
+    const tarasDisponibles = entradasTaras
+        .filter(([nombre]) => !tarasCiudadano.includes(nombre));
 
-const tarasDisponibles = Object.entries(taras)
-    .filter(([nombre]) => !tarasCiudadano.includes(nombre));
+    const crearOpcionTara = ([nombre, descripcion]) => `
+        <label style="display:block; margin:8px 0;">
+            <input
+                type="checkbox"
+                value="${escaparHTML(nombre)}"
+                ${tarasCiudadano.includes(nombre) ? "checked" : ""}
+            >
+            <strong>${escaparHTML(nombre)}</strong>
+            <br>
+            <small>${escaparHTML(descripcion)}</small>
+        </label>
+    `;
 
-const renderTara = ([nombre, descripcion]) => `
-    <label style="display:block; margin:8px 0;">
-        <input
-            type="checkbox"
-            value="${nombre}"
-            ${tarasCiudadano.includes(nombre) ? "checked" : ""}
-        >
-        <strong>${nombre}</strong>
-        <br>
-        <small>${descripcion}</small>
-    </label>
-`;
-
-taraContainer.innerHTML = `
-    <strong>SELECCIONADAS (${tarasSeleccionadas.length})</strong>
-    ${tarasSeleccionadas.length
-        ? tarasSeleccionadas.map(renderTara).join("")
-        : "<div>NINGUNA</div>"
-    }
-
-    <hr>
-
-    <strong>TODAS LAS DEMÁS</strong>
-    ${tarasDisponibles.map(renderTara).join("")}
-`;
-
-taraContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
-    checkbox.addEventListener("change", () => {
-        const nombre = checkbox.value;
-        if (checkbox.checked && !tarasCiudadano.includes(nombre)) tarasCiudadano.push(nombre);
-        if (!checkbox.checked) {
-            const index = tarasCiudadano.indexOf(nombre);
-            if (index !== -1) tarasCiudadano.splice(index, 1);
+    taraContainer.innerHTML = `
+        <strong>SELECCIONADAS (${tarasSeleccionadas.length})</strong>
+        ${tarasSeleccionadas.length
+            ? tarasSeleccionadas.map(crearOpcionTara).join("")
+            : "<div>NINGUNA</div>"
         }
-        identidad.tara_sintetica = [...tarasCiudadano];
-        programarGuardadoIdentidad();
+        <hr>
+        <strong>TODAS LAS DEMÁS</strong>
+        ${tarasDisponibles.map(crearOpcionTara).join("")}
+    `;
+
+    taraContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+        checkbox.addEventListener("change", () => {
+            const nombre = checkbox.value;
+            if (checkbox.checked && !tarasCiudadano.includes(nombre)) {
+                tarasCiudadano.push(nombre);
+            } else if (!checkbox.checked) {
+                const index = tarasCiudadano.indexOf(nombre);
+                if (index !== -1) tarasCiudadano.splice(index, 1);
+            }
+
+            identidad.tara_sintetica = [...tarasCiudadano];
+            programarGuardadoIdentidad();
+            renderTara();
+        });
     });
-});
+};
+
+renderTara();
+
         /* =========================
            TALENTOS
            ========================= */
@@ -3969,13 +3983,15 @@ renderVehiculosInventario();
            ========================= */
 
         const salud = identidad.salud_mental || {};
+        const maniasCatalogo = Array.isArray(saludMental?.manias) ? saludMental.manias : [];
+        const fobiasCatalogo = Array.isArray(saludMental?.fobias) ? saludMental.fobias : [];
 
 
         /* MANÍAS */
 
         const maniasCiudadano =
             Array.isArray(salud.manias)
-                ? salud.manias
+                ? salud.manias.map(Number).filter(Number.isFinite)
                 : [];
 
        const maniasContainer =
@@ -3983,11 +3999,11 @@ renderVehiculosInventario();
 
 const renderManias = () => {
 
-    const seleccionadas = saludMental.manias.filter(
+    const seleccionadas = maniasCatalogo.filter(
         mania => maniasCiudadano.includes(Number(mania.d100))
     );
 
-    const disponibles = saludMental.manias.filter(
+    const disponibles = maniasCatalogo.filter(
         mania => !maniasCiudadano.includes(Number(mania.d100))
     );
 
@@ -4072,7 +4088,7 @@ renderManias();
 
         const fobiasCiudadano =
             Array.isArray(salud.fobias)
-                ? salud.fobias
+                ? salud.fobias.map(Number).filter(Number.isFinite)
                 : [];
 
        const fobiasContainer =
@@ -4080,11 +4096,11 @@ renderManias();
 
 const renderFobias = () => {
 
-    const seleccionadas = saludMental.fobias.filter(
+    const seleccionadas = fobiasCatalogo.filter(
         fobia => fobiasCiudadano.includes(Number(fobia.d100))
     );
 
-    const disponibles = saludMental.fobias.filter(
+    const disponibles = fobiasCatalogo.filter(
         fobia => !fobiasCiudadano.includes(Number(fobia.d100))
     );
 

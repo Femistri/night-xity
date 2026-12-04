@@ -1842,7 +1842,7 @@ const cargosPorObligacion = new Map();
 });
 const { data: pagosObligaciones, error: errorPagosObligaciones } = idsObligaciones.length
     ? await supabaseClient.from("pagos_obligaciones")
-        .select("id, obligacion_id, monto, estado, origen, solicitado_en, pagado_en, saldo_antes, saldo_despues, motivo_rechazo")
+        .select("id, obligacion_id, monto, estado, origen, solicitado_por, solicitado_en, pagado_en, saldo_antes, saldo_despues, motivo_rechazo")
         .in("obligacion_id", idsObligaciones)
         .order("solicitado_en", { ascending: false })
     : { data: [], error: null };
@@ -1918,17 +1918,95 @@ if (!errorObligaciones && !errorPagosObligaciones && !errorCargosReactivacion &&
 if (esDM) {
     herramientasPagoDM.hidden = false;
     const selectorDM = document.getElementById("dm-obligation-select");
-    selectorDM.replaceChildren(...obligacionesPendientesPago.map(item => new Option(`${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoObligacionVisible(item))}`, item.id)));
-    const solicitudesPendientesDM = (pagosObligaciones || []).filter(pago => pago.estado === "solicitado");
     const panelSolicitudesPagoDM = document.getElementById("dm-obligation-requests");
-    if (solicitudesPendientesDM.length) {
-        panelSolicitudesPagoDM.innerHTML = solicitudesPendientesDM.map(pago => {
-            const obligacion = (obligacionesEconomicas || []).find(item => item.id === pago.obligacion_id);
-            return `<div class="item"><div class="item-name">${escaparHTML(nombreVivienda(obligacion?.gasto_id || "OBLIGACIÓN"))}</div><div class="item-info">SOLICITUD: ${formatoCorpos(pago.monto)}<br>FECHA: ${formatoFechaObligacion(pago.solicitado_en)}</div><button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="true">APROBAR Y COBRAR</button><button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="false">RECHAZAR</button></div>`;
-        }).join("");
+
+    // La bandeja y el selector del Arquitecto consultan todas las obligaciones activas,
+    // independientemente del personaje que esté seleccionado en Citizen.
+    const { data: obligacionesGlobales, error: errorObligacionesGlobales } = await supabaseClient
+        .from("obligaciones_gastos_vida")
+        .select("id, personaje_id, gasto_id, monto_base, multa_mora, cargo_reconexion, nueva_cuota, estado, vence_en")
+        .in("estado", ["pendiente", "mora"])
+        .order("vence_en", { ascending: true });
+    const idsGlobales = (obligacionesGlobales || []).map(item => item.id);
+    const [cargosGlobalesResult, pagosGlobalesResult] = idsGlobales.length
+        ? await Promise.all([
+            supabaseClient.from("cargos_reactivacion")
+                .select("id, obligacion_id, monto, multa_mora, estado")
+                .in("obligacion_id", idsGlobales),
+            supabaseClient.from("pagos_obligaciones")
+                .select("id, obligacion_id, monto, estado, solicitado_por, solicitado_en")
+                .in("obligacion_id", idsGlobales)
+                .order("solicitado_en", { ascending: true })
+        ])
+        : [{ data: [], error: null }, { data: [], error: null }];
+
+    const erroresGlobales = errorObligacionesGlobales || cargosGlobalesResult.error || pagosGlobalesResult.error;
+    const cargosGlobalesMap = new Map();
+    (cargosGlobalesResult.data || []).filter(cargo => cargo.estado !== "liquidada").forEach(cargo => {
+        const lista = cargosGlobalesMap.get(cargo.obligacion_id) || [];
+        lista.push(cargo);
+        cargosGlobalesMap.set(cargo.obligacion_id, lista);
+    });
+    const pagosGlobalesMap = new Map();
+    (pagosGlobalesResult.data || []).forEach(pago => {
+        const lista = pagosGlobalesMap.get(pago.obligacion_id) || [];
+        lista.push(pago);
+        pagosGlobalesMap.set(pago.obligacion_id, lista);
+    });
+    const saldoGlobal = obligacion => {
+        const base = Number(obligacion.monto_base || 0) + Number(obligacion.multa_mora || 0)
+            + Number(obligacion.cargo_reconexion || 0) + Number(obligacion.nueva_cuota || 0);
+        const cargosExtra = (cargosGlobalesMap.get(obligacion.id) || [])
+            .reduce((total, cargo) => total + Number(cargo.monto || 0) + Number(cargo.multa_mora || 0), 0);
+        const pagosAprobados = (pagosGlobalesMap.get(obligacion.id) || [])
+            .filter(pago => pago.estado === "aprobado")
+            .reduce((total, pago) => total + Number(pago.monto || 0), 0);
+        return Math.max(0, Math.round((base + cargosExtra - pagosAprobados + Number.EPSILON) * 100) / 100);
+    };
+    const obligacionesGlobalesPendientes = (obligacionesGlobales || []).filter(item => saldoGlobal(item) > 0);
+    const obligacionesGlobalesMap = new Map((obligacionesGlobales || []).map(item => [item.id, item]));
+    const personajesGlobalesMap = new Map((personajesAsignados || []).map(personaje => [personaje.id, personaje]));
+
+    selectorDM.replaceChildren(...obligacionesGlobalesPendientes.map(item => {
+        const personaje = personajesGlobalesMap.get(item.personaje_id);
+        return new Option(`${personaje?.nombre_clave || "PERSONAJE"} — ${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoGlobal(item))}`, item.id);
+    }));
+
+    const solicitudesGlobales = (pagosGlobalesResult.data || []).filter(pago => pago.estado === "solicitado");
+    if (erroresGlobales) {
+        panelSolicitudesPagoDM.textContent = "NO SE PUDIERON CARGAR LAS SOLICITUDES GLOBALES DE PAGO.";
+    } else if (!solicitudesGlobales.length) {
+        panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES DE PAGO PENDIENTES.";
     } else {
-        panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES DE PAGO PENDIENTES PARA ESTE PERSONAJE.";
+        const idsSolicitantes = [...new Set(solicitudesGlobales.map(pago => pago.solicitado_por).filter(Boolean))];
+        const { data: asignacionesSolicitantes, error: errorAsignacionesSolicitantes } = idsSolicitantes.length
+            ? await supabaseClient.from("asignaciones")
+                .select("perfil_id, personaje_id")
+                .in("perfil_id", idsSolicitantes)
+            : { data: [], error: null };
+        const personajePorSolicitante = new Map((asignacionesSolicitantes || []).map(asignacion => [
+            `${asignacion.perfil_id}:${asignacion.personaje_id}`,
+            asignacion.personaje_id
+        ]));
+        panelSolicitudesPagoDM.innerHTML = solicitudesGlobales.map(pago => {
+            const obligacion = obligacionesGlobalesMap.get(pago.obligacion_id);
+            const personajeAfectado = obligacion ? personajesGlobalesMap.get(obligacion.personaje_id) : null;
+            const personajeSolicitanteId = personajePorSolicitante.get(`${pago.solicitado_por}:${obligacion?.personaje_id}`);
+            const personajeSolicitante = personajeSolicitanteId ? personajesGlobalesMap.get(personajeSolicitanteId) : null;
+            const jugadorSolicitante = personajeSolicitante?.nombre_jugador || personajeAfectado?.nombre_jugador || "JUGADOR SIN NOMBRE";
+            const claveSolicitante = personajeSolicitante?.nombre_clave || "CUENTA SIN PERSONAJE ASIGNADO";
+            return `<div class="dm-global-request">
+                <span class="dm-request-player">${escaparHTML(jugadorSolicitante)} — ${escaparHTML(claveSolicitante)}</span>
+                <div class="item-info">PERSONAJE DE LA OBLIGACIÓN: ${escaparHTML(personajeAfectado?.nombre_clave || "NO ENCONTRADO")}<br>OBLIGACIÓN: ${escaparHTML(nombreVivienda(obligacion?.gasto_id || "OBLIGACIÓN"))}<br>IMPORTE SOLICITADO: ${formatoCorpos(pago.monto)}<br>SALDO ACTUAL: ${formatoCorpos(obligacion ? saldoGlobal(obligacion) : 0)}<br>FECHA: ${formatoFechaObligacion(pago.solicitado_en)}</div>
+                <button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="true">APROBAR Y COBRAR</button>
+                <button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="false">RECHAZAR</button>
+            </div>`;
+        }).join("");
+        if (errorAsignacionesSolicitantes) {
+            panelSolicitudesPagoDM.insertAdjacentHTML("afterbegin", '<div class="item-info">AVISO: NO FUE POSIBLE IDENTIFICAR TODAS LAS CUENTAS SOLICITANTES.</div>');
+        }
     }
+
     panelSolicitudesPagoDM.addEventListener("click", async event => {
         const boton = event.target.closest("[data-resolver-pago-obligacion]");
         if (!boton) return;
@@ -1945,12 +2023,13 @@ if (esDM) {
         }
         location.reload();
     });
+
     document.getElementById("dm-obligation-pay-button").addEventListener("click", async event => {
         const boton = event.currentTarget;
         const obligacionId = selectorDM.value;
         const monto = Number(document.getElementById("dm-obligation-amount").value);
-        const obligacion = obligacionesPendientesPago.find(item => item.id === obligacionId);
-        const saldo = obligacion ? saldoObligacionVisible(obligacion) : 0;
+        const obligacion = obligacionesGlobalesPendientes.find(item => item.id === obligacionId);
+        const saldo = obligacion ? saldoGlobal(obligacion) : 0;
         if (!obligacionId || !Number.isFinite(monto) || monto <= 0 || monto > saldo) {
             mensajeObligaciones.textContent = `IMPORTE INVÁLIDO. EL MÁXIMO ES ${formatoCorpos(saldo)}.`;
             return;
@@ -1970,7 +2049,6 @@ if (esDM) {
         location.reload();
     });
 }
-
 
 if (errorPerfil || errorSuscripciones || errorSolicitudesPropias) {
     panelVivienda.textContent =

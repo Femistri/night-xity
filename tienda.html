@@ -1449,7 +1449,6 @@ cargarTienda().finally(() => {
                     if (errorCambio) throw errorCambio;
                     if (!resultado?.exito) throw new Error("Supabase no confirmó el cambio de visibilidad.");
                     await cargarGestionPersonajesDM();
-                    await cargarPersonajesDisponibles();
                     estado.textContent = "VISIBILIDAD ACTUALIZADA. LA FICHA Y SUS SERVICIOS NO SE MODIFICARON.";
                 } catch (errorCambio) {
                     estado.textContent = "No se pudo cambiar la visibilidad: " + errorCambio.message;

@@ -1861,6 +1861,10 @@ const pagosPorObligacion = new Map();
     pagosPorObligacion.set(pago.obligacion_id, lista);
 });
 const saldoObligacionVisible = obligacion => {
+    // Una obligación liquidada ya fue cobrada por el flujo de gasto de vida.
+    // No debe reaparecer como deuda por carecer de registros en pagos_obligaciones.
+    if (obligacion.estado === "liquidada") return 0;
+
     const cargos = Number(obligacion.monto_base || 0) + Number(obligacion.multa_mora || 0)
         + Number(obligacion.cargo_reconexion || 0) + Number(obligacion.nueva_cuota || 0);
     const cargosExtra = (cargosPorObligacion.get(obligacion.id) || [])

@@ -878,6 +878,31 @@
         <div id="dm-housing-requests">CARGANDO...</div>
     </details>
 </details>
+
+        <details id="citizen-obligations-section">
+            <summary>OBLIGACIONES, MORA Y PAGOS</summary>
+            <div id="citizen-obligations-status" class="item-info">CARGANDO OBLIGACIONES...</div>
+            <div id="citizen-obligations-list"></div>
+            <div id="citizen-obligation-payment-request" hidden>
+                <h3>SOLICITAR PAGO DE UNA OBLIGACIÓN</h3>
+                <label for="citizen-obligation-select">OBLIGACIÓN</label>
+                <select id="citizen-obligation-select" class="value"></select>
+                <label for="citizen-obligation-amount">IMPORTE EN CORPOS</label>
+                <input id="citizen-obligation-amount" type="number" min="0.01" step="0.01" required placeholder="IMPORTE A PAGAR">
+                <button id="citizen-obligation-request-button" type="button">ENVIAR SOLICITUD DE PAGO</button>
+            </div>
+            <div id="dm-obligation-tools" hidden>
+                <h3>REVISIÓN DE SOLICITUDES // DM</h3>
+                <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
+                <h3>REGISTRAR PAGO DIRECTO // DM</h3>
+                <label for="dm-obligation-select">OBLIGACIÓN</label>
+                <select id="dm-obligation-select" class="value"></select>
+                <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
+                <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
+                <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
+            </div>
+            <div id="citizen-obligation-message" class="item-info" role="status" aria-live="polite"></div>
+        </details>
     </section>
 
     <nav class="page-nav" aria-label="Ficha visual del personaje">
@@ -1788,6 +1813,164 @@ const errorSolicitudesEventosGlobal = errorSolicitudesEventosGlobales;
 const viviendasCatalogo = gastosVida.vivienda || [];
 const nombreVivienda = id =>
     viviendasCatalogo.find(vivienda => vivienda.id === id)?.descripcion || id;
+
+// Obligaciones y pagos: consulta del libro de deuda y operaciones mediante RPC.
+const panelObligaciones = document.getElementById("citizen-obligations-section");
+const estadoObligaciones = document.getElementById("citizen-obligations-status");
+const listaObligaciones = document.getElementById("citizen-obligations-list");
+const solicitudPagoPanel = document.getElementById("citizen-obligation-payment-request");
+const herramientasPagoDM = document.getElementById("dm-obligation-tools");
+const mensajeObligaciones = document.getElementById("citizen-obligation-message");
+const formatoCorpos = monto => `${Number(monto || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CORPOS`;
+const formatoFechaObligacion = fecha => fecha ? new Date(fecha).toLocaleString("es-MX", { timeZone: "America/Cancun", dateStyle: "medium", timeStyle: "short" }) : "SIN FECHA";
+const { data: obligacionesEconomicas, error: errorObligaciones } = await supabaseClient
+    .from("obligaciones_gastos_vida")
+    .select("id, gasto_id, origen, vence_en, monto_base, multa_mora, cargo_reconexion, nueva_cuota, estado, creada_en, liquidada_en")
+    .eq("personaje_id", personajeActivo.id)
+    .order("vence_en", { ascending: false });
+const idsObligaciones = (obligacionesEconomicas || []).map(item => item.id);
+const { data: cargosReactivacion, error: errorCargosReactivacion } = idsObligaciones.length
+    ? await supabaseClient.from("cargos_reactivacion")
+        .select("id, obligacion_id, tipo, monto, multa_mora, estado, vence_en, liquidada_en")
+        .in("obligacion_id", idsObligaciones)
+    : { data: [], error: null };
+const cargosPorObligacion = new Map();
+(cargosReactivacion || []).filter(cargo => cargo.estado !== "liquidada").forEach(cargo => {
+    const lista = cargosPorObligacion.get(cargo.obligacion_id) || [];
+    lista.push(cargo);
+    cargosPorObligacion.set(cargo.obligacion_id, lista);
+});
+const { data: pagosObligaciones, error: errorPagosObligaciones } = idsObligaciones.length
+    ? await supabaseClient.from("pagos_obligaciones")
+        .select("id, obligacion_id, monto, estado, origen, solicitado_en, pagado_en, saldo_antes, saldo_despues, motivo_rechazo")
+        .in("obligacion_id", idsObligaciones)
+        .order("solicitado_en", { ascending: false })
+    : { data: [], error: null };
+const pagosPorObligacion = new Map();
+(pagosObligaciones || []).forEach(pago => {
+    const lista = pagosPorObligacion.get(pago.obligacion_id) || [];
+    lista.push(pago);
+    pagosPorObligacion.set(pago.obligacion_id, lista);
+});
+const saldoObligacionVisible = obligacion => {
+    const cargos = Number(obligacion.monto_base || 0) + Number(obligacion.multa_mora || 0)
+        + Number(obligacion.cargo_reconexion || 0) + Number(obligacion.nueva_cuota || 0);
+    const cargosExtra = (cargosPorObligacion.get(obligacion.id) || [])
+        .reduce((total, cargo) => total + Number(cargo.monto || 0) + Number(cargo.multa_mora || 0), 0);
+    const pagos = (pagosPorObligacion.get(obligacion.id) || [])
+        .filter(pago => pago.estado === "aprobado")
+        .reduce((total, pago) => total + Number(pago.monto || 0), 0);
+    return Math.max(0, Math.round((cargos + cargosExtra - pagos + Number.EPSILON) * 100) / 100);
+};
+const obligacionesPendientesPago = (obligacionesEconomicas || []).filter(item =>
+    ["pendiente", "mora"].includes(item.estado) && saldoObligacionVisible(item) > 0
+);
+if (errorObligaciones || errorPagosObligaciones || errorCargosReactivacion) {
+    estadoObligaciones.textContent = "NO SE PUDIERON CARGAR LAS OBLIGACIONES O SUS PAGOS.";
+} else if (!(obligacionesEconomicas || []).length) {
+    estadoObligaciones.textContent = "NO HAY OBLIGACIONES REGISTRADAS PARA ESTE PERSONAJE.";
+    listaObligaciones.replaceChildren();
+} else {
+    estadoObligaciones.textContent = `OBLIGACIONES REGISTRADAS: ${(obligacionesEconomicas || []).length}. EL SALDO DISPONIBLE SE MUESTRA POR SEPARADO.`;
+    listaObligaciones.innerHTML = obligacionesEconomicas.map(obligacion => {
+        const pagos = pagosPorObligacion.get(obligacion.id) || [];
+        const saldo = saldoObligacionVisible(obligacion);
+        const nombre = nombreVivienda(obligacion.gasto_id);
+        const historial = pagos.length ? pagos.map(pago => `
+            <div class="item-info">${formatoFechaObligacion(pago.pagado_en || pago.solicitado_en)} — ${formatoCorpos(pago.monto)} — ${String(pago.estado).toUpperCase()}${pago.estado === "rechazado" && pago.motivo_rechazo ? ` — ${escaparHTML(pago.motivo_rechazo)}` : ""}${pago.estado === "aprobado" ? ` — SALDO: ${formatoCorpos(pago.saldo_despues)}` : ""}</div>
+        `).join("") : '<div class="item-info">SIN PAGOS REGISTRADOS.</div>';
+        return `<div class="item">
+            <div class="item-name">${escaparHTML(nombre)}</div>
+            <div class="item-info">ESTADO: ${String(obligacion.estado).toUpperCase()}<br>VENCIMIENTO: ${formatoFechaObligacion(obligacion.vence_en)}<br>CUOTA BASE: ${formatoCorpos(obligacion.monto_base)}<br>MORA ACUMULADA: ${formatoCorpos(obligacion.multa_mora)}<br>RECONEXIÓN: ${formatoCorpos(obligacion.cargo_reconexion)}<br>SALDO PENDIENTE: <strong>${formatoCorpos(saldo)}</strong></div>
+            <details><summary>HISTORIAL DE PAGOS (${pagos.length})</summary>${historial}</details>
+        </div>`;
+    }).join("");
+}
+if (!errorObligaciones && !errorPagosObligaciones && !errorCargosReactivacion && obligacionesPendientesPago.length) {
+    solicitudPagoPanel.hidden = false;
+    const selectorSolicitud = document.getElementById("citizen-obligation-select");
+    selectorSolicitud.replaceChildren(...obligacionesPendientesPago.map(item => new Option(`${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoObligacionVisible(item))}`, item.id)));
+    document.getElementById("citizen-obligation-request-button").addEventListener("click", async botonEvent => {
+        const boton = botonEvent.currentTarget;
+        const monto = Number(document.getElementById("citizen-obligation-amount").value);
+        const obligacionId = selectorSolicitud.value;
+        const saldo = saldoObligacionVisible(obligacionesPendientesPago.find(item => item.id === obligacionId));
+        if (!obligacionId || !Number.isFinite(monto) || monto <= 0 || monto > saldo) {
+            mensajeObligaciones.textContent = `IMPORTE INVÁLIDO. EL MÁXIMO ES ${formatoCorpos(saldo)}.`;
+            return;
+        }
+        boton.disabled = true;
+        mensajeObligaciones.textContent = "ENVIANDO SOLICITUD...";
+        const { error } = await supabaseClient.rpc("solicitar_pago_obligacion", {
+            p_obligacion_id: obligacionId,
+            p_monto: Math.round(monto * 100) / 100,
+            p_clave_idempotencia: crypto.randomUUID()
+        });
+        if (error) {
+            mensajeObligaciones.textContent = "NO SE PUDO SOLICITAR EL PAGO: " + error.message;
+            boton.disabled = false;
+            return;
+        }
+        mensajeObligaciones.textContent = "SOLICITUD ENVIADA AL DM PARA SU AUTORIZACIÓN.";
+        location.reload();
+    });
+}
+if (esDM) {
+    herramientasPagoDM.hidden = false;
+    const selectorDM = document.getElementById("dm-obligation-select");
+    selectorDM.replaceChildren(...obligacionesPendientesPago.map(item => new Option(`${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoObligacionVisible(item))}`, item.id)));
+    const solicitudesPendientesDM = (pagosObligaciones || []).filter(pago => pago.estado === "solicitado");
+    const panelSolicitudesPagoDM = document.getElementById("dm-obligation-requests");
+    if (solicitudesPendientesDM.length) {
+        panelSolicitudesPagoDM.innerHTML = solicitudesPendientesDM.map(pago => {
+            const obligacion = (obligacionesEconomicas || []).find(item => item.id === pago.obligacion_id);
+            return `<div class="item"><div class="item-name">${escaparHTML(nombreVivienda(obligacion?.gasto_id || "OBLIGACIÓN"))}</div><div class="item-info">SOLICITUD: ${formatoCorpos(pago.monto)}<br>FECHA: ${formatoFechaObligacion(pago.solicitado_en)}</div><button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="true">APROBAR Y COBRAR</button><button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="false">RECHAZAR</button></div>`;
+        }).join("");
+    } else {
+        panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES DE PAGO PENDIENTES PARA ESTE PERSONAJE.";
+    }
+    panelSolicitudesPagoDM.addEventListener("click", async event => {
+        const boton = event.target.closest("[data-resolver-pago-obligacion]");
+        if (!boton) return;
+        boton.disabled = true;
+        const { error } = await supabaseClient.rpc("resolver_pago_obligacion", {
+            p_pago_id: boton.dataset.resolverPagoObligacion,
+            p_aprobar: boton.dataset.aprobarPago === "true",
+            p_motivo_rechazo: boton.dataset.aprobarPago === "true" ? null : "RECHAZADO POR DM"
+        });
+        if (error) {
+            mensajeObligaciones.textContent = "NO SE PUDO RESOLVER LA SOLICITUD: " + error.message;
+            boton.disabled = false;
+            return;
+        }
+        location.reload();
+    });
+    document.getElementById("dm-obligation-pay-button").addEventListener("click", async event => {
+        const boton = event.currentTarget;
+        const obligacionId = selectorDM.value;
+        const monto = Number(document.getElementById("dm-obligation-amount").value);
+        const obligacion = obligacionesPendientesPago.find(item => item.id === obligacionId);
+        const saldo = obligacion ? saldoObligacionVisible(obligacion) : 0;
+        if (!obligacionId || !Number.isFinite(monto) || monto <= 0 || monto > saldo) {
+            mensajeObligaciones.textContent = `IMPORTE INVÁLIDO. EL MÁXIMO ES ${formatoCorpos(saldo)}.`;
+            return;
+        }
+        boton.disabled = true;
+        const { error } = await supabaseClient.rpc("registrar_pago_dm_obligacion", {
+            p_obligacion_id: obligacionId,
+            p_monto: Math.round(monto * 100) / 100,
+            p_clave_idempotencia: crypto.randomUUID()
+        });
+        if (error) {
+            mensajeObligaciones.textContent = "NO SE PUDO REGISTRAR EL PAGO: " + error.message;
+            boton.disabled = false;
+            return;
+        }
+        mensajeObligaciones.textContent = "PAGO DIRECTO REGISTRADO.";
+        location.reload();
+    });
+}
+
 
 if (errorPerfil || errorSuscripciones || errorSolicitudesPropias) {
     panelVivienda.textContent =

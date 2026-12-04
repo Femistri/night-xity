@@ -1,236 +1,2129 @@
--- Night Xity
--- Visibilidad independiente de la actividad, asignaciones y economía del personaje.
--- Esta migración NO archiva fichas, no cancela servicios y no modifica cobros.
+<!DOCTYPE html>
+<html lang="es">
 
-ALTER TABLE public.personajes
-    ADD COLUMN IF NOT EXISTS visible_para_jugadores boolean NOT NULL DEFAULT true;
+<head>
 
-COMMENT ON COLUMN public.personajes.visible_para_jugadores IS
-    'Controla únicamente si una ficha no asignada aparece como opción para nuevos personajes de jugadores. No altera su actividad, asignaciones, economía ni servicios.';
+    <meta charset="UTF-8">
 
--- Listado de gestión para el Arquitecto: incluye fichas asignadas y no asignadas,
--- archivadas y no archivadas, para que pueda revisar su visibilidad.
-CREATE OR REPLACE FUNCTION public.listar_personajes_dm_visibilidad()
-RETURNS TABLE (
-    id uuid,
-    nombre_clave text,
-    nombre_jugador text,
-    clase text,
-    visible_para_jugadores boolean,
-    archivado_en timestamptz,
-    asignado boolean
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-DECLARE
-    v_usuario uuid := (SELECT auth.uid());
-BEGIN
-    IF v_usuario IS NULL OR NOT COALESCE(public.es_dm(), false) THEN
-        RAISE EXCEPTION 'Esta herramienta es exclusiva del Arquitecto.';
-    END IF;
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-    RETURN QUERY
-    SELECT p.id,
-           p.nombre_clave,
-           p.nombre_jugador,
-           p.clase,
-           p.visible_para_jugadores,
-           p.archivado_en,
-           EXISTS (
-               SELECT 1
-                 FROM public.asignaciones a
-                WHERE a.personaje_id = p.id
-           )
-      FROM public.personajes p
-     WHERE p.es_pnj = false
-     ORDER BY p.nombre_clave;
-END;
-$function$;
+    <title>Tienda // Night Xity</title>
 
--- Cambia solo la visibilidad para nuevas elecciones.
--- No toca archivado_en, asignaciones, economía, suscripciones ni nóminas.
-CREATE OR REPLACE FUNCTION public.cambiar_visibilidad_personaje_dm(
-    p_personaje_id uuid,
-    p_visible boolean
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-DECLARE
-    v_usuario uuid := (SELECT auth.uid());
-BEGIN
-    IF v_usuario IS NULL OR NOT COALESCE(public.es_dm(), false) THEN
-        RAISE EXCEPTION 'Esta herramienta es exclusiva del Arquitecto.';
-    END IF;
+    <style>
+        /* La identidad y el saldo solo se muestran después de iniciar sesión. */
+        #acceso-jugador { margin: 0 0 22px; }
+        #acceso-jugador input, #acceso-jugador select { display:block; width:100%; max-width:420px; margin:10px 0; padding:10px; background:#111; color:#eee; border:1px solid #555; }
+        #acceso-jugador button { margin:8px 8px 8px 0; padding:9px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
+        #acceso-jugador button:disabled { opacity:.45; cursor:not-allowed; }
+        #acceso-mensaje { margin-top:10px; color:#aaa; }
+        #boton-iniciar-sesion:disabled, #boton-crear-cuenta:disabled, #boton-recuperar-contrasena:disabled { opacity:.55; cursor:wait; }
+        #boton-iniciar-sesion.access-loading::before, #boton-crear-cuenta.access-loading::before, #boton-recuperar-contrasena.access-loading::before {
+            content:""; display:inline-block; width:10px; height:10px; margin-right:9px;
+            border:2px solid rgba(0,255,156,.3); border-top-color:#00ff9c;
+            border-radius:50%; vertical-align:-1px; animation:acceso-giro .8s linear infinite;
+        }
+        @keyframes acceso-giro { to { transform:rotate(360deg); } }
+        #dm-store-notice { margin-bottom:18px; color:#aaa; }
+        #dm-store-notice[hidden] { display:none; }
+        #tienda-personaje-resumen { margin:14px 0; padding:12px 14px; border-left:3px solid #00ff9c; color:#00ff9c; }
+        #tienda-personaje-resumen[hidden] { display:none; }
+        #tienda-saldo { display:block; margin-top:5px; color:#eee; font-size:1.35rem; }
+        #tienda-economia-titulo { margin-bottom:6px; color:#999; font-size:11px; letter-spacing:2px; }
+        .details-close { display:block; margin:18px 0 6px auto; padding:8px 12px; border:1px solid #00ff9c; background:transparent; color:#00ff9c; cursor:pointer; font:inherit; font-size:12px; letter-spacing:1px; }
+        .dm-purchase-target { margin:14px 0; padding:12px 14px; border-left:3px solid #00ff9c; color:#00ff9c; font-size:13px; letter-spacing:1px; line-height:1.5; }
+        .dm-purchase-target[hidden] { display:none; }
+        #compra-mensaje { margin-top:12px; min-height:1.3em; color:#aaa; }
+        #compra-mensaje.error { color:#ff8585; }
+        #compra-mensaje:empty { display:none; }
+        #estado-economico { margin-top:18px; padding-top:14px; border-top:1px solid #333; }
+        #estado-economico .deuda { border:1px solid #654; padding:12px; margin:10px 0; }
+        #estado-economico button { margin-top:8px; padding:8px 12px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
+        #dm-group-activation { margin:18px 0; }
+        #dm-group-activation[hidden] { display:none; }
+        #dm-group-activation .dm-group-options { margin:14px 0; }
+        #dm-group-activation .dm-group-option { display:flex; gap:12px; align-items:center; border-bottom:1px solid #333; padding:12px 0; }
+        #dm-group-activation .dm-group-option input { accent-color:#00ff9c; }
+        #dm-group-activation select { display:block; width:100%; max-width:520px; margin:10px 0; padding:10px; background:#111; color:#eee; border:1px solid #555; }
+        #dm-group-activation button { margin:10px 8px 8px 0; padding:10px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
+        #dm-group-activation button:disabled { opacity:.55; cursor:not-allowed; }
+        #dm-group-activation-message { margin-top:10px; color:#aaa; }
+        #dm-group-activation-message.error { color:#ff8585; }
+        #dm-character-availability { margin:18px 0; }
+        #dm-character-availability[hidden] { display:none; }
+        #dm-character-availability-list { margin-top:12px; }
+        .dm-character-option { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; border-bottom:1px solid #333; }
+        .dm-character-option-info { min-width:0; overflow-wrap:anywhere; color:#ccc; font-size:13px; line-height:1.5; }
+        .dm-character-option-status { display:block; margin-top:3px; color:#888; font-size:10px; letter-spacing:1px; }
+        .dm-character-option button { flex:0 0 auto; padding:8px 12px; border:1px solid #00ff9c; background:transparent; color:#00ff9c; cursor:pointer; }
+        .dm-character-option button:disabled { opacity:.45; cursor:not-allowed; }
+        #dm-character-availability-message { margin-top:10px; color:#aaa; }
+        #dm-character-availability-message.error { color:#ff8585; }
 
-    IF p_personaje_id IS NULL OR p_visible IS NULL THEN
-        RAISE EXCEPTION 'Indica el personaje y su visibilidad.';
-    END IF;
+        @media (max-width: 640px) {
+            header { padding:20px 16px; }
+            h1 { font-size:clamp(24px, 7vw, 34px); letter-spacing:2px; overflow-wrap:anywhere; }
+            main { padding:22px 12px 48px; }
+            .panel { padding:16px 14px; min-width:0; }
+            .page-nav a { flex:1 1 auto; text-align:center; }
+            #acceso-jugador input, #acceso-jugador select,
+            #selector-personaje-contenedor select,
+            #crear-personaje-contenedor input,
+            #crear-personaje-contenedor select { width:100%; max-width:100%; min-width:0; }
+            .dm-character-option { align-items:flex-start; flex-wrap:wrap; }
+            .dm-character-option button { width:100%; }
+        }
 
-    IF NOT EXISTS (
-        SELECT 1
-          FROM public.personajes p
-         WHERE p.id = p_personaje_id
-           AND p.es_pnj = false
-    ) THEN
-        RAISE EXCEPTION 'No se encontró un personaje de jugador válido.';
-    END IF;
+        * {
+            box-sizing: border-box;
+        }
 
-    UPDATE public.personajes p
-       SET visible_para_jugadores = p_visible
-     WHERE p.id = p_personaje_id;
+        body {
+            margin: 0;
+            background: #0b0d0e;
+            color: #eeeeee;
+            font-family: Arial, Helvetica, sans-serif;
+        }
 
-    RETURN jsonb_build_object(
-        'exito', true,
-        'visible_para_jugadores', p_visible
+        header {
+            border-bottom: 1px solid #444;
+            padding: 25px 20px;
+        }
+
+        .system {
+            font-size: 11px;
+            letter-spacing: 3px;
+            color: #777;
+        }
+
+        h1 {
+            margin: 15px 0 5px;
+            font-size: 38px;
+            letter-spacing: 5px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 13px;
+            letter-spacing: 2px;
+        }
+
+        .page-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .page-nav a {
+            display: inline-block;
+            padding: 9px 14px;
+            border: 1px solid #00ff9c;
+            color: #00ff9c;
+            text-decoration: none;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+        }
+
+        .page-nav a:hover {
+            background: #00ff9c;
+            color: #0b0d0e;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: auto;
+            padding: 40px 20px 70px;
+        }
+
+        .panel {
+            border: 1px solid #444;
+            padding: 25px;
+        }
+
+        .panel h2 {
+            margin-top: 0;
+            font-size: 18px;
+            letter-spacing: 3px;
+        }
+
+        details {
+            border-top: 1px solid #333;
+            padding: 16px 0;
+        }
+
+        details:last-child {
+            border-bottom: 1px solid #333;
+        }
+
+        summary {
+            cursor: pointer;
+            font-size: 15px;
+            letter-spacing: 2px;
+            color: #eee;
+        }
+
+        .category-content {
+            margin-top: 20px;
+            color: #777;
+            font-size: 13px;
+        }
+        .remove-item {
+    margin-left: 12px;
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid #555;
+    color: #777;
+    cursor: pointer;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.remove-item:hover {
+    border-color: #ff5555;
+    color: #ff5555;
+}
+        .citizen-balance {
+    margin-bottom: 25px;
+    color: #00ff9c;
+    font-size: 12px;
+    letter-spacing: 2px;
+    line-height: 1.8;
+}
+
+.item-stock {
+    margin-top: 10px;
+    color: #00ff9c;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.item-stock.depleted {
+    color: #ff5555;
+}
+
+.select-item:disabled {
+    border-color: #444;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+        .selection-total {
+    margin-top: 18px;
+    color: #00ff9c;
+    letter-spacing: 1px;
+}
+
+        .selection-status {
+    margin-top: 10px;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.selection-status.insufficient {
+    color: #ff5555;
+}
+
+.service-note {
+    margin: 12px 0 0;
+    color: #999;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.dm-access-link {
+    display: inline-block;
+    margin: 8px 12px 8px 0;
+    padding: 8px 14px;
+    border: 1px solid #00ff9c;
+    color: #00ff9c;
+    text-decoration: none;
+    letter-spacing: 1px;
+}
+
+.dm-access-link:hover {
+    background: #00ff9c;
+    color: #0b0d0e;
+}
+
+        .buy-button {
+    margin-top: 15px;
+    padding: 8px 14px;
+    background: transparent;
+    border: 1px solid #00ff9c;
+    color: #00ff9c;
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.buy-button:hover {
+    background: #00ff9c;
+    color: #0b0d0e;
+}
+        
+        .select-item {
+            margin-top: 12px;
+            padding: 8px 14px;
+            background: transparent;
+            border: 1px solid #555;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        .select-item:hover {
+            border-color: #00ff9c;
+            color: #00ff9c;
+        }
+
+        .select-item.selected {
+            border-color: #00ff9c;
+            color: #00ff9c;
+        }
+
+        .select-item.running,
+        .select-item.running:disabled {
+            border-color: #00ff9c;
+            background: rgba(0, 255, 156, .14);
+            color: #72ffc3;
+            cursor: default;
+            font-weight: 700;
+            opacity: 1;
+        }
+        
+        footer {
+            border-top: 1px solid #333;
+            text-align: center;
+            padding: 30px;
+            color: #555;
+            font-size: 10px;
+            letter-spacing: 2px;
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+<header>
+
+    <div class="system">
+        NIGHT XITY // COMERCIO
+    </div>
+
+    <h1>TIENDA DUNOXUXA</h1>
+
+    <div class="subtitle">
+        BIENES Y SERVICIOS DISPONIBLES
+    </div>
+
+    <nav class="page-nav" aria-label="Navegación principal">
+        <a href="citizen.html">IR A CITIZEN</a>
+        <a href="ficha.html">IR A FICHA</a>
+    </nav>
+
+</header>
+
+
+<main>
+
+    <section class="panel" id="acceso-jugador" aria-live="polite">
+        <h2 id="acceso-titulo">ACCESO CIUDADANO // SESIÓN Y ROL</h2>
+        <h3>IDENTIFICACIÓN DE SESIÓN</h3>
+        <div id="dm-store-notice" hidden></div>
+        <details id="dm-character-availability" hidden>
+            <summary>GESTIONAR PERSONAJES DISPONIBLES PARA JUGADORES</summary>
+            <p>Activa o desactiva las fichas preexistentes que pueden elegir l@s jugadores. Desactivar conserva la ficha y su historial; solo se puede desactivar una ficha que no esté asignada.</p>
+            <div id="dm-character-availability-list">CARGANDO PERSONAJES...</div>
+            <div id="dm-character-availability-message" role="status" aria-live="polite"></div>
+        </details>
+        <div id="selector-personaje-contenedor" hidden>
+            <h3>PERSONAJES // CUENTA CIUDADANA</h3>
+            <p id="jugador-identificado"></p>
+            <label for="personaje-asignado">PERSONAJES DE TU CUENTA:</label>
+            <select id="personaje-asignado">
+                <option value="">AÚN NO TIENES PERSONAJES</option>
+            </select>
+            <button id="boton-cerrar-sesion" type="button">CERRAR SESIÓN</button>
+            <div id="tienda-personaje-resumen" hidden aria-live="polite">
+                <div id="tienda-economia-titulo">ECONOMÍA DEL PERSONAJE ACTIVO</div>
+                <span id="tienda-personaje-nombre"></span>
+                <span id="tienda-saldo"></span>
+                <div id="dm-purchase-target" class="dm-purchase-target" hidden aria-live="polite"></div>
+            </div>
+            <div id="personajes-disponibles-contenedor">
+                <p>ELIGE UNA FICHA DISPONIBLE (HASTA TRES POR CUENTA).</p>
+                <select id="personaje-disponible">
+                    <option value="">CARGANDO FICHAS DISPONIBLES...</option>
+                </select>
+                <button id="boton-elegir-personaje" type="button" disabled>ELEGIR FICHA EXISTENTE</button>
+            </div>
+            <details id="crear-personaje-contenedor">
+                <summary>CREAR UNA FICHA NUEVA</summary>
+                <div class="item">
+                    <p class="item-info">Escribe el nombre de tu personaje y elige su clase. Se creará una ficha básica para completar en Citizen Net. Saldo inicial: 4,710 CORPOS. Puedes tener hasta tres fichas por cuenta.</p>
+                    <label for="nuevo-personaje-nombre">NOMBRE DEL PERSONAJE</label>
+                    <input id="nuevo-personaje-nombre" type="text" maxlength="40" autocomplete="off" placeholder="ESCRIBE UN NOMBRE">
+                    <label for="nuevo-personaje-clase">CLASE</label>
+                    <select id="nuevo-personaje-clase">
+                        <option value="">ELIGE UNA CLASE</option>
+                        <option value="Link">Link</option>
+                        <option value="Data">Data</option>
+                        <option value="Microchip">Microchip</option>
+                        <option value="Backup">Backup</option>
+                    </select>
+                    <button id="boton-crear-personaje" type="button" disabled>CREAR PERSONAJE</button>
+                    <div id="crear-personaje-mensaje" role="status" aria-live="polite"></div>
+                </div>
+            </details>
+        </div>
+        <div id="formulario-acceso">
+            <p>Inicia sesión o crea una cuenta para continuar como jugador.</p>
+            <input id="acceso-correo" type="email" autocomplete="username" placeholder="CORREO" required>
+            <input id="acceso-contrasena" type="password" autocomplete="current-password" placeholder="CONTRASEÑA" minlength="8" required>
+            <button id="boton-iniciar-sesion" type="button">INICIAR SESIÓN</button>
+            <button id="boton-crear-cuenta" type="button">CREAR CUENTA DE JUGADOR</button>
+            <button id="boton-recuperar-contrasena" type="button">OLVIDÉ MI CONTRASEÑA</button>
+        </div>
+        <div id="acceso-mensaje" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+
+        <h2>VIDA COTIDIANA</h2>
+
+        <div id="estado-economico" hidden>
+            <details>
+                <summary>CÓDIGO DE SERVICIOS Y OBLIGACIONES CORRIENTES</summary>
+                <div id="suscripciones-personaje"></div>
+                <div id="obligaciones-personaje"></div>
+            </details>
+        </div>
+
+        <details>
+            <summary>SERVICIOS Y GASTOS DISPONIBLES</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+        <details id="dm-group-activation" hidden>
+            <summary>ACTIVAR COSTOS DE VIDA EN GRUPO // ARQUITECTO</summary>
+            <p>Elige varios servicios y, si el personaje aún no tiene vivienda, puedes asignar una primera vivienda. Se validará y cobrará todo en una sola operación; si algo no es válido o el saldo no alcanza, no se aplicará ningún cargo.</p>
+            <h3>SERVICIOS PERIÓDICOS</h3>
+            <div id="dm-group-options" class="dm-group-options">Selecciona una ficha para cargar sus opciones.</div>
+            <div id="dm-group-housing-panel">
+                <label for="dm-group-housing">PRIMERA VIVIENDA (OPCIONAL)</label>
+                <select id="dm-group-housing" disabled>
+                    <option value="">SIN VIVIENDA EN ESTA OPERACIÓN</option>
+                </select>
+                <p id="dm-group-housing-note" class="item-info">Solo se puede asignar si la ficha no tiene una vivienda activa, suspendida ni pendiente.</p>
+            </div>
+            <div><strong>TOTAL DEL PRIMER COBRO: <span id="dm-group-total">0 CORPOS</span></strong></div>
+            <button id="dm-group-submit" type="button" disabled>ACTIVAR Y COBRAR EN GRUPO</button>
+            <div id="dm-group-activation-message" role="status" aria-live="polite"></div>
+        </details>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>CATÁLOGO // CATEGORÍAS DESPLEGABLES</h2>
+  
+        <details>
+            <summary>IMPLANTES</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>PROGRAMAS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>ARMAS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>ACCESORIOS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>BLINDAJES</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>TERMINALES</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>MEDICARE</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>DROGAS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>VEHÍCULOS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+
+        <details>
+            <summary>VARIOS</summary>
+            <div class="category-content">
+                CATÁLOGO EN CARGA...
+            </div>
+        </details>
+
+    </section>
+
+       <section class="panel">
+
+    <h2>SELECCIÓN ACTUAL</h2>
+
+            <div id="selected-products">
+                NINGÚN PRODUCTO SELECCIONADO.
+            </div>
+            <div id="compra-mensaje" role="status" aria-live="polite"></div>
+
+        </section>
+</main>
+
+
+<footer>
+
+    NIGHT XITY // COMERCIO<br><br>
+    SISTEMA DE INFORMACIÓN CIUDADANA
+
+</footer>
+
+   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+   <script src="motor_economico_night_xity_v1.js"></script>
+
+<script>
+
+// Supabase: catálogo público y compras validadas mediante RPC.
+const SUPABASE_URL = "https://mxolzgerwrzeqcfmsxaa.supabase.co";
+const SUPABASE_PUBLIC_KEY = "sb_publishable_ym1P2o0CCXd9E7H89nTaNA_CCldoI6a";
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLIC_KEY
+);
+
+const cargarTienda = async () => {
+
+    try {
+
+        const [productosResult, gastosResult] = await Promise.all([
+            supabaseClient
+                .from("catalogo_productos")
+                .select("*")
+                .eq("activo", true)
+                .order("id"),
+            supabaseClient
+                .from("catalogo_gastos_vida")
+                .select("*")
+                .eq("activo", true)
+                .order("id")
+        ]);
+
+        if (productosResult.error) {
+            throw new Error("No se pudo cargar el catálogo: " + productosResult.error.message);
+        }
+        if (gastosResult.error) {
+            throw new Error("No se pudieron cargar los gastos de vida: " + gastosResult.error.message);
+        }
+
+        const categorias = {};
+        (productosResult.data || []).forEach(producto => {
+            if (!categorias[producto.categoria]) {
+                categorias[producto.categoria] = [];
+            }
+            categorias[producto.categoria].push(producto);
+        });
+
+               const gastosRows = gastosResult.data || [];
+        const gastosVida = {
+            gastos_obligatorios: gastosRows
+                .filter(gasto => gasto.grupo === "obligatorio"),
+            gastos_opcionales: gastosRows
+                .filter(gasto => gasto.grupo === "opcional"),
+            viviendas: gastosRows
+                .filter(gasto => gasto.grupo === "vivienda"),
+            variables: gastosRows
+                .filter(gasto => gasto.grupo === "variable" || gasto.grupo === "evento")
+                .map(gasto => ({ ...gasto, tipo: gasto.grupo }))
+        };
+        window.nightXityGastosVida = gastosVida;
+        console.log("TIENDA // DunoXusa conectado:", {
+            productos: productosResult.data?.length || 0,
+            gastosVida: gastosRows.length
+        });
+
+// El personaje y el saldo de compra se validan en Supabase.
+// El selector de personajes asignados se carga en el bloque de acceso
+// y la RPC realizar_compra_multiple calcula el saldo del servidor. 
+        const mapaCategorias = {
+            "IMPLANTES": "Implantes",
+            "PROGRAMAS": "Programas",
+            "ARMAS": "Armas",
+            "ACCESORIOS": "Accesorios",
+            "BLINDAJES": "Blindajes",
+            "TERMINALES": "Terminales",
+            "MEDICARE": "MediCare",
+            "DROGAS": "Drogas",
+            "VEHÍCULOS": "Vehiculos",
+            "VARIOS": "Varios",
+            "COTIDIANO": "Cotidiano",
+"SERVICIOS Y GASTOS DISPONIBLES": "Cotidiano"
+        };
+
+
+        document
+            .querySelectorAll("details")
+            .forEach(detalle => {
+
+                const nombreVisible =
+                    detalle
+                        .querySelector("summary")
+                        ?.textContent
+                        .trim();
+
+                const categoria =
+                    mapaCategorias[nombreVisible];
+
+                if (!categoria) {
+                    return;
+                }
+
+              if (nombreVisible === "SERVICIOS Y GASTOS DISPONIBLES") {
+
+    const gastosObligatorios =
+        gastosVida.gastos_obligatorios || [];
+
+    const gastosOpcionales =
+        gastosVida.gastos_opcionales || [];
+
+    const gastosVariables =
+        gastosVida.variables?.filter(
+            gasto => gasto.tipo === "variable"
+        ) || [];
+
+    const gastosEventos =
+        gastosVida.variables?.filter(
+            gasto => gasto.tipo === "evento"
+        ) || [];
+
+        const grupos = [
+        ["VIVIENDAS", gastosVida.viviendas || []],
+        ["OBLIGATORIOS", gastosObligatorios],
+        ["OPCIONALES", gastosOpcionales],
+        ["VARIABLES", gastosVariables],
+        ["EVENTOS", gastosEventos]
+    ];
+                  
+    const contenido =
+        detalle.querySelector(".category-content");
+
+  contenido.innerHTML =
+    grupos.map(([titulo, gastos]) => `
+
+        <details>
+
+            <summary>
+                ${titulo}
+            </summary>
+
+            ${
+                gastos.length
+                                     ? gastos.map(gasto => {
+                        const esVivienda = gasto.grupo === "vivienda";
+                        const costoPorPersona = Number(
+                            gasto.datos_originales?.costo_por_persona ?? gasto.costo
+                        );
+                        const precioVisible = esVivienda
+                            ? `${costoPorPersona.toLocaleString("es-MX")} CORPOS POR PERSONA`
+                            : gasto.costo !== null
+                                ? `${Number(gasto.costo).toLocaleString("es-MX")} CORPOS`
+                                : "COSTO VARIABLE";
+                        const esVariable = gasto.grupo === "variable";
+                        const esRecurrente = ["obligatorio", "opcional"].includes(gasto.grupo) && ["mensual", "diaria"].includes(gasto.frecuencia);
+                        const frecuenciaVisible = esVivienda
+                            ? "CADA 42 DÍAS"
+                            : gasto.frecuencia === "mensual"
+                                ? "CADA 42 DÍAS"
+                                : gasto.frecuencia === "diaria"
+                                    ? "CADA DÍA"
+                                    : String(gasto.frecuencia || "").toUpperCase();
+                        const accionVisible = esVivienda
+                            ? "SOLICITAR AL ARQUITECTO"
+                            : esVariable
+                                ? "SOLICITAR AL DM"
+                                : esRecurrente
+                                    ? "ACTIVAR SERVICIO"
+                                    : "SELECCIONAR";
+
+                        return `
+                            <div class="item">
+                                <div class="item-name">${gasto.nombre}</div>
+
+                                <div class="item-info">
+                                    ${precioVisible}
+                                    <br>
+                                    ${frecuenciaVisible}
+                                </div>
+
+                                ${
+                                    gasto.costo !== null || esVariable
+                                        ? `
+                                            <button
+                                                class="select-item"
+                                                data-id="${gasto.id}"
+                                                data-name="${gasto.nombre}"
+                                                data-price="${esVivienda ? costoPorPersona : (gasto.costo ?? 0)}"
+                                                data-source="${esVivienda ? "vivienda" : "gasto-vida"}"
+                                                data-grupo="${gasto.grupo}"
+                                                data-frequency="${gasto.frecuencia || ""}"
+                                            >
+                                                ${accionVisible}
+                                            </button>
+                                        `
+                                        : ""
+                                }
+                            </div>
+                        `;
+                    }).join("")
+                    : `<div class="item-info">SIN REGISTROS</div>`
+            }
+
+        </details>
+
+    `).join("");
+    return;
+}
+
+const objetos =
+    Array.isArray(categorias[categoria])
+        ? categorias[categoria]
+            .filter(objeto =>
+                objeto.costo !== null
+            )
+        : [];
+                const contenido =
+                    detalle.querySelector(".category-content");
+
+                if (!contenido) {
+                    return;
+                }
+
+                if (!objetos.length) {
+
+                    contenido.innerHTML =
+                        "SIN PRODUCTOS DISPONIBLES.";
+
+                    return;
+                }
+
+                              contenido.innerHTML = objetos
+                    .map(objeto => `
+
+                        <div class="item">
+
+                            <div class="item-name">
+                                ${objeto.nombre}
+                            </div>
+
+                            <div class="item-info">
+                                ${objeto.descripcion || "SIN DESCRIPCIÓN"}
+                            </div>
+
+                            <div class="item-price">
+                                ${objeto.costo.toLocaleString("es-MX")}
+                                CORPOS
+                            </div>
+
+                            ${objeto.restantes !== null && objeto.restantes !== undefined && objeto.restantes !== "null"
+                                ? `<div class="item-stock${Number(objeto.restantes) === 0 ? " depleted" : ""}" data-stock-id="${objeto.id}">EXISTENCIAS: ${Number(objeto.restantes).toLocaleString("es-MX")}</div>`
+                                : ""}
+
+                          <button
+    class="select-item"
+    data-id="${objeto.id}"
+    data-name="${objeto.nombre}"
+    data-price="${objeto.costo}"
+    data-stock-managed="${objeto.restantes !== null && objeto.restantes !== undefined && objeto.restantes !== "null"}"
+    data-stock-count="${objeto.restantes ?? ""}"
+    ${objeto.restantes !== null && objeto.restantes !== undefined && objeto.restantes !== "null" && Number(objeto.restantes) <= 0 ? "disabled" : ""}
+>
+                                ${objeto.restantes !== null && objeto.restantes !== undefined && objeto.restantes !== "null" && Number(objeto.restantes) <= 0 ? "AGOTADO" : "SELECCIONAR"}
+                            </button>
+
+                        </div>
+
+                    `)
+                    .join("");
+            });
+
+               document
+            .querySelectorAll(".select-item")
+            .forEach(boton => {
+                if (boton.dataset.selectionHandlerAttached === "true") return;
+                boton.dataset.selectionHandlerAttached = "true";
+                boton.addEventListener("click", () => {
+                    const seleccionadosActuales = Array.from(
+                        document.querySelectorAll(".select-item.selected")
+                    );
+                    const esServicioRecurrente = elemento =>
+                        elemento.dataset.source === "gasto-vida" &&
+                        ["obligatorio", "opcional"].includes(elemento.dataset.grupo) &&
+                        ["mensual", "diaria"].includes(elemento.dataset.frequency);
+                    const estaSeleccionando = !boton.classList.contains("selected");
+                    const esRecurrente = esServicioRecurrente(boton);
+                    const yaHayServicioRecurrente = seleccionadosActuales.some(esServicioRecurrente);
+                    const hayNoRecurrenteSeleccionado = seleccionadosActuales.some(item => !esServicioRecurrente(item));
+                    const esServicioSuspendido = boton.dataset.subscriptionState === "suspendida";
+                    const yaHayServicioSuspendido = seleccionadosActuales.some(item => item.dataset.subscriptionState === "suspendida");
+
+                    if (estaSeleccionando &&
+                        ((esServicioSuspendido && seleccionadosActuales.length > 0) || yaHayServicioSuspendido)) {
+                        const aviso = document.getElementById("compra-mensaje");
+                        aviso.textContent = "Los servicios suspendidos se liquidan y reactivan uno por uno.";
+                        aviso.classList.add("error");
+                        return;
+                    }
+
+                    if (estaSeleccionando &&
+                        ((esRecurrente && hayNoRecurrenteSeleccionado) ||
+                         (!esRecurrente && yaHayServicioRecurrente))) {
+                        const aviso = document.getElementById("compra-mensaje");
+                        aviso.textContent = "Puedes activar varios servicios periódicos juntos. Retira primero los productos o solicitudes que no sean servicios periódicos.";
+                        aviso.classList.add("error");
+                        return;
+                    }
+
+                    boton.classList.toggle("selected");
+
+                    if (boton.classList.contains("selected")) {
+                        boton.classList.remove("running");
+                        const aviso = document.getElementById("compra-mensaje");
+                        aviso.textContent = "";
+                        aviso.classList.remove("error");
+                        boton.textContent = "SELECCIONADO";
+                    } else {
+                        if (boton.dataset.subscriptionState === "activa") boton.textContent = "CORRIENDO";
+                        else if (boton.dataset.subscriptionState === "suspendida") boton.textContent = boton.dataset.grupo === "vivienda" ? "REACTIVAR VIVIENDA" : "REACTIVAR SERVICIO";
+                        else if (boton.dataset.grupo === "variable") boton.textContent = "SOLICITAR AL DM";
+                        else if (boton.dataset.source === "vivienda") boton.textContent = "SOLICITAR AL ARQUITECTO";
+                        else if (["obligatorio", "opcional"].includes(boton.dataset.grupo) && ["mensual", "diaria"].includes(boton.dataset.frequency)) boton.textContent = "ACTIVAR SERVICIO";
+                        else boton.textContent = "SELECCIONAR";
+                    }
+
+                });
+
+            });
+        
+        console.log(
+            "TIENDA // CATÁLOGO CARGADO"
+        );
+
+                const selectedProducts =
+            document.getElementById("selected-products");
+if (!selectedProducts.dataset.removeHandlerAttached) {
+selectedProducts.dataset.removeHandlerAttached = "true";
+selectedProducts.addEventListener("click", evento => {
+    const botonQuitar = evento.target.closest(".remove-item");
+    if (!botonQuitar) return;
+
+    const botonProducto = document.querySelector(
+        `.select-item[data-id="${botonQuitar.dataset.id}"]`
     );
-END;
-$function$;
 
--- La lista para nuevas elecciones excluye fichas ocultas.
--- Los personajes ya asignados no se ven afectados por este filtro.
-CREATE OR REPLACE FUNCTION public.listar_personajes_disponibles()
-RETURNS TABLE(id uuid, nombre_clave text, clase text)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-DECLARE
-    v_usuario uuid := (SELECT auth.uid());
-    v_rol text;
-    v_asignados integer;
-BEGIN
-    IF v_usuario IS NULL THEN
-        RAISE EXCEPTION 'Debes iniciar sesión.';
-    END IF;
+    if (botonProducto) {
+        botonProducto.click();
+    }
+});
+}
+           
+        document.addEventListener("click", evento => {
+            if (!evento.target.closest(".select-item")) return;
 
-    SELECT p.rol INTO v_rol
-      FROM public.perfiles p
-     WHERE p.id = v_usuario;
+                    const seleccionados = Array.from(
+                        document.querySelectorAll(".select-item.selected")
+                    );
 
-    IF v_rol IS DISTINCT FROM 'jugador' THEN
-        RAISE EXCEPTION 'Esta función es exclusiva para jugadores.';
-    END IF;
+                    if (!seleccionados.length) {
 
-    SELECT count(*) INTO v_asignados
-      FROM public.asignaciones a
-     WHERE a.perfil_id = v_usuario;
+                        selectedProducts.textContent =
+                            "NINGÚN PRODUCTO SELECCIONADO.";
 
-    IF v_asignados >= 3 THEN
-        RETURN;
-    END IF;
+                        return;
+                    }
+const totalSeleccion = Array.from(seleccionados).reduce(
+    (total, seleccionado) =>
+        total + Number(seleccionado.dataset.price),
+    0
+);
 
-    RETURN QUERY
-    SELECT p.id, p.nombre_clave, p.clase
-      FROM public.personajes p
-     WHERE p.es_pnj = false
-       AND p.archivado_en IS NULL
-       AND p.visible_para_jugadores = true
-       AND NOT EXISTS (
-           SELECT 1
-             FROM public.asignaciones a
-            WHERE a.personaje_id = p.id
-       )
-     ORDER BY p.nombre_clave;
-END;
-$function$;
+const esSolicitudEvento =
+    seleccionados.length === 1 &&
+    seleccionados[0].dataset.source === "gasto-vida" &&
+    seleccionados[0].dataset.grupo === "evento";
+const esSolicitudVariable =
+    seleccionados.length === 1 &&
+    seleccionados[0].dataset.source === "gasto-vida" &&
+    seleccionados[0].dataset.grupo === "variable";
+const esSolicitudVivienda =
+    seleccionados.length === 1 &&
+    seleccionados[0].dataset.source === "vivienda";
+const sonServiciosRecurrentes = seleccionados.length > 0 && seleccionados.every(item =>
+    item.dataset.source === "gasto-vida" &&
+    ["obligatorio", "opcional"].includes(item.dataset.grupo) &&
+    ["mensual", "diaria"].includes(item.dataset.frequency) &&
+    item.dataset.subscriptionState !== "suspendida"
+);
+const esReactivacionUnica = seleccionados.length === 1 && seleccionados[0].dataset.subscriptionState === "suspendida";
+const frecuenciaSeleccionada = seleccionados[0]?.dataset.frequency === "mensual"
+    ? "CADA 42 DÍAS"
+    : seleccionados[0]?.dataset.frequency === "diaria"
+        ? "CADA DÍA"
+        : "";
 
--- Validación del servidor: impide elegir una ficha oculta incluso si alguien
--- intenta invocar directamente la operación, sin afectar liberaciones existentes.
-CREATE OR REPLACE FUNCTION public.gestionar_mis_personajes(
-    p_accion text,
-    p_personaje_id uuid
-)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO ''
-AS $function$
-DECLARE
-    v_usuario uuid := (SELECT auth.uid());
-    v_rol text;
-    v_es_pnj boolean;
-    v_archivado_en timestamptz;
-    v_visible_para_jugadores boolean;
-BEGIN
-    IF v_usuario IS NULL THEN
-        RAISE EXCEPTION 'Debes iniciar sesión.';
-    END IF;
+selectedProducts.innerHTML =
+    Array.from(seleccionados)
+        .map(seleccionado => `
+           <div class="item">
+    <strong>${seleccionado.dataset.name}</strong>
+    — ${seleccionado.dataset.grupo === "variable"
+        ? "IMPORTE A DETERMINAR POR EL DM"
+        : `${Number(seleccionado.dataset.price).toLocaleString("es-MX")} CORPOS`}
+    <button
+        class="remove-item"
+        data-id="${seleccionado.dataset.id}"
+    >
+        QUITAR
+    </button>
+</div>
 
-    SELECT p.rol INTO v_rol
-      FROM public.perfiles p
-     WHERE p.id = v_usuario;
+        `)
+        .join("") +
+    `
+      <div class="selection-total">
+    <strong>${esSolicitudVariable ? "IMPORTE PENDIENTE DE APROBACIÓN" : `TOTAL: ${totalSeleccion.toLocaleString("es-MX")} CORPOS`}</strong>
+</div>
 
-    IF v_rol IS DISTINCT FROM 'jugador' THEN
-        RAISE EXCEPTION 'Esta función es exclusiva para jugadores.';
-    END IF;
+<div class="selection-status">
+    ${esSolicitudEvento || esSolicitudVariable || esSolicitudVivienda
+        ? (esSolicitudVivienda
+            ? "NO SE COBRARÁ HASTA QUE EL ARQUITECTO APRUEBE LA SOLICITUD."
+            : "NO SE COBRARÁ HASTA QUE EL DM APRUEBE LA SOLICITUD.")
+        : esReactivacionUnica
+            ? "SE LIQUIDARÁ Y REACTIVARÁ EL SERVICIO."
+        : sonServiciosRecurrentes
+            ? `SE COBRA EL PRIMER CICLO DE CADA SERVICIO; DESPUÉS CONTINÚA SU PERIODICIDAD.`
+            : "EL SALDO SE VALIDARÁ EN DUNOXUSA AL CONFIRMAR."}
+</div>
 
-    IF p_personaje_id IS NULL THEN
-        RAISE EXCEPTION 'Debes indicar un personaje.';
-    END IF;
+<button class="buy-button">
+    ${esSolicitudVivienda
+        ? "SOLICITAR AL ARQUITECTO"
+        : esSolicitudEvento || esSolicitudVariable
+            ? "SOLICITAR AL DM"
+        : esReactivacionUnica
+            ? "REACTIVAR SERVICIO"
+        : sonServiciosRecurrentes
+            ? `ACTIVAR ${seleccionados.length} SERVICIO${seleccionados.length === 1 ? "" : "S"}`
+            : window.nightXityStoreRole === "dm" ? "CONFIRMAR COMPRA PARA ESTA FICHA" : "COMPRAR"}
+</button>
 
-    IF p_accion = 'elegir' THEN
-        SELECT p.es_pnj,
-               p.archivado_en,
-               p.visible_para_jugadores
-          INTO v_es_pnj,
-               v_archivado_en,
-               v_visible_para_jugadores
-          FROM public.personajes p
-         WHERE p.id = p_personaje_id
-         FOR UPDATE;
+    `;
+                    
+        });
+        
+        console.log(
+            "Categorías:",
+            Object.keys(categorias)
+        );
 
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'El personaje no existe.';
-        END IF;
+    } catch (error) {
 
-        IF v_es_pnj
-           OR v_archivado_en IS NOT NULL
-           OR NOT v_visible_para_jugadores THEN
-            RAISE EXCEPTION 'Este personaje no está disponible para nuevos jugadores.';
-        END IF;
+        console.error(
+            "TIENDA // ERROR DE CATÁLOGO",
+            error
+        );
 
-        IF EXISTS (
-            SELECT 1
-              FROM public.asignaciones a
-             WHERE a.personaje_id = p_personaje_id
-        ) THEN
-            RAISE EXCEPTION 'Este personaje ya está asignado.';
-        END IF;
+    }
 
-        INSERT INTO public.asignaciones (perfil_id, personaje_id)
-        VALUES (v_usuario, p_personaje_id);
+};
 
-        RETURN 'Personaje elegido correctamente.';
+window.nightXityTiendaLista = false;
+cargarTienda().finally(() => {
+    window.nightXityTiendaLista = true;
+    window.dispatchEvent(new Event("nightxity:tienda-lista"));
+});
 
-    ELSIF p_accion = 'liberar' THEN
-        DELETE FROM public.asignaciones a
-         WHERE a.perfil_id = v_usuario
-           AND a.personaje_id = p_personaje_id;
+</script>
 
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'Ese personaje no está asignado a tu cuenta.';
-        END IF;
+<script>
+// FASE: autenticación, personajes asignados y compra transaccional mediante RPC.
+(() => {
+    const panel = document.getElementById("acceso-jugador");
+    const mensaje = document.getElementById("acceso-mensaje");
+    const mensajeCompra = document.getElementById("compra-mensaje");
+    const formulario = document.getElementById("formulario-acceso");
+    const selectorContenedor = document.getElementById("selector-personaje-contenedor");
+    const selectorPersonaje = document.getElementById("personaje-asignado");
+    const resumenPersonaje = document.getElementById("tienda-personaje-resumen");
+    const nombreResumenPersonaje = document.getElementById("tienda-personaje-nombre");
+    const saldoResumenPersonaje = document.getElementById("tienda-saldo");
+    const destinoCompraDM = document.getElementById("dm-purchase-target");
+    const activacionGrupoDM = document.getElementById("dm-group-activation");
+    const opcionesGrupoDM = document.getElementById("dm-group-options");
+    const selectorViviendaGrupoDM = document.getElementById("dm-group-housing");
+    const notaViviendaGrupoDM = document.getElementById("dm-group-housing-note");
+    const totalGrupoDM = document.getElementById("dm-group-total");
+    const botonGrupoDM = document.getElementById("dm-group-submit");
+    const mensajeGrupoDM = document.getElementById("dm-group-activation-message");
+    let usuarioEsDM = false;
 
-        RETURN 'Personaje liberado correctamente.';
-    ELSE
-        RAISE EXCEPTION 'Acción no válida.';
-    END IF;
-END;
-$function$;
+    function actualizarResumenPersonaje(personajeId, ficha) {
+        if (!personajeId) {
+            resumenPersonaje.hidden = true;
+            nombreResumenPersonaje.textContent = "";
+            saldoResumenPersonaje.textContent = "";
+            return;
+        }
+        const opcion = selectorPersonaje.selectedOptions[0];
+        document.getElementById("tienda-economia-titulo").textContent = usuarioEsDM
+            ? "ECONOMÍA // FICHA QUE PAGARÁ LA COMPRA"
+            : "ECONOMÍA // PERSONAJE ACTIVO";
+        nombreResumenPersonaje.textContent = opcion?.textContent.trim() || "PERSONAJE SELECCIONADO";
+        const economia = ficha?.economia || {};
+        const movimientos = Array.isArray(economia.movimientos) ? economia.movimientos : [];
+        let saldo = Number(economia.saldo_inicial ?? 0);
+        movimientos.forEach(movimiento => {
+            const monto = Number(movimiento?.monto ?? 0);
+            const tipo = String(movimiento?.tipo || "").toLowerCase();
+            if (tipo === "ingreso") saldo += monto;
+            else if (tipo === "egreso") saldo -= monto;
+        });
+        try {
+            if (typeof MotorEconomico !== "undefined" && typeof MotorEconomico.crearEstadoInicial === "function") {
+                const estado = MotorEconomico.crearEstadoInicial({ ...ficha, economia });
+                if (Number.isFinite(Number(estado?.saldo_actual))) saldo = Number(estado.saldo_actual);
+            }
+        } catch (error) {
+            console.warn("No se pudo calcular el saldo con el motor económico; se usó el historial de la ficha.", error);
+        }
+        saldoResumenPersonaje.textContent = `SALDO DISPONIBLE: ${saldo.toLocaleString("es-MX")} CORPOS`;
+        resumenPersonaje.hidden = false;
+        actualizarDestinoCompraDM();
+    }
 
-REVOKE ALL ON FUNCTION public.listar_personajes_dm_visibilidad() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.cambiar_visibilidad_personaje_dm(uuid, boolean) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.listar_personajes_disponibles() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.gestionar_mis_personajes(text, uuid) FROM PUBLIC, anon;
+    function actualizarDestinoCompraDM() {
+        if (!destinoCompraDM || !usuarioEsDM) return;
+        const opcion = selectorPersonaje.selectedOptions[0];
+        const nombre = selectorPersonaje.value && opcion ? opcion.textContent.trim() : "";
+        destinoCompraDM.textContent = nombre
+            ? `COMPRAS SE DESCONTARÁN DEL SALDO DE: ${nombre}`
+            : "ARQUITECTO // ELIGE QUIÉN PAGARÁ LA COMPRA.";
+    }
 
-GRANT EXECUTE ON FUNCTION public.listar_personajes_dm_visibilidad() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.cambiar_visibilidad_personaje_dm(uuid, boolean) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.listar_personajes_disponibles() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.gestionar_mis_personajes(text, uuid) TO authenticated;
+    function mostrarAcceso() {
+        panel.style.display = "block";
+        panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function actualizarTotalGrupoDM() {
+        const gastos = window.nightXityGastosVida || {};
+        const disponibles = [
+            ...(gastos.gastos_obligatorios || []),
+            ...(gastos.gastos_opcionales || [])
+        ];
+        const seleccionados = [...opcionesGrupoDM.querySelectorAll('input[name="dm-group-service"]:checked')];
+        const totalServicios = seleccionados.reduce((total, input) => {
+            const gasto = disponibles.find(item => item.id === input.value);
+            return total + Number(gasto?.costo || 0);
+        }, 0);
+        const vivienda = (gastos.viviendas || []).find(item => item.id === selectorViviendaGrupoDM.value);
+        const total = totalServicios + (vivienda ? Number(vivienda.costo_por_persona ?? vivienda.costo ?? 0) : 0);
+        totalGrupoDM.textContent = `${total.toLocaleString("es-MX")} CORPOS`;
+        botonGrupoDM.disabled = !selectorPersonaje.value || total <= 0;
+    }
+
+    async function cargarActivacionGrupoDM(personajeId, suscripciones) {
+        if (!usuarioEsDM || !activacionGrupoDM) return;
+        activacionGrupoDM.hidden = false;
+        const gastos = window.nightXityGastosVida || {};
+        const gruposPeriodicos = [
+            ["OBLIGATORIOS", gastos.gastos_obligatorios || []],
+            ["OPCIONALES", gastos.gastos_opcionales || []]
+        ].map(([nombre, lista]) => [nombre, lista.filter(gasto => ["mensual", "diaria"].includes(gasto.frecuencia))]);
+        const estados = new Map((suscripciones || []).map(item => [item.gasto_id, item.estado]));
+        const disponibles = gruposPeriodicos.flatMap(([, lista]) => lista).filter(gasto => !estados.has(gasto.id));
+
+        opcionesGrupoDM.replaceChildren();
+        if (!personajeId) {
+            opcionesGrupoDM.textContent = "Selecciona una ficha para cargar sus opciones.";
+        } else if (!disponibles.length) {
+            opcionesGrupoDM.textContent = "No hay servicios nuevos para activar. Los servicios suspendidos deben reactivarse por separado para liquidar su deuda.";
+        } else {
+            gruposPeriodicos.forEach(([nombre, lista]) => {
+                const listaDisponible = lista.filter(gasto => !estados.has(gasto.id));
+                if (!listaDisponible.length) return;
+                const titulo = document.createElement("h4");
+                titulo.textContent = nombre;
+                opcionesGrupoDM.append(titulo);
+                listaDisponible.forEach(gasto => {
+                    const fila = document.createElement("label");
+                    fila.className = "dm-group-option";
+                    const check = document.createElement("input");
+                    check.type = "checkbox";
+                    check.name = "dm-group-service";
+                    check.value = gasto.id;
+                    check.addEventListener("change", actualizarTotalGrupoDM);
+                    const texto = document.createElement("span");
+                    const frecuencia = gasto.frecuencia === "mensual" ? "42 DÍAS" : "DIARIO";
+                    texto.textContent = `${gasto.nombre} — ${Number(gasto.costo).toLocaleString("es-MX")} CORPOS / ${frecuencia}`;
+                    fila.append(check, texto);
+                    opcionesGrupoDM.append(fila);
+                });
+            });
+        }
+
+        selectorViviendaGrupoDM.replaceChildren(new Option("SIN VIVIENDA EN ESTA OPERACIÓN", ""));
+        selectorViviendaGrupoDM.disabled = true;
+        notaViviendaGrupoDM.textContent = "Solo se puede asignar si la ficha no tiene una vivienda activa, suspendida ni pendiente.";
+        if (personajeId) {
+            const { data: solicitudes, error: errorSolicitudes } = await supabaseClient
+                .from("solicitudes_gastos_vida")
+                .select("gasto_id,estado")
+                .eq("personaje_id", personajeId)
+                .eq("tipo_solicitud", "cambio_vivienda")
+                .eq("estado", "pendiente");
+            if (errorSolicitudes) {
+                notaViviendaGrupoDM.textContent = "No se pudo verificar la vivienda; no se podrá incluir en la activación grupal.";
+            } else {
+                const viviendas = (gastos.viviendas || []).map(item => ({ ...item, id: item.id || item.gasto_id }));
+                const tieneVivienda = (suscripciones || []).some(item =>
+                    String(item.gasto_id || "").startsWith("VIV-") && ["activa", "suspendida"].includes(item.estado)
+                );
+                if (tieneVivienda) {
+                    notaViviendaGrupoDM.textContent = "Esta ficha ya tiene vivienda activa o suspendida. La asignación grupal solo sirve para una primera vivienda.";
+                } else if ((solicitudes || []).length) {
+                    notaViviendaGrupoDM.textContent = "Hay una solicitud de vivienda pendiente; debe resolverse antes de asignar una primera vivienda.";
+                } else {
+                    viviendas.forEach(vivienda => {
+                        const costo = Number(vivienda.costo_por_persona ?? vivienda.costo);
+                        selectorViviendaGrupoDM.add(new Option(
+                            `${vivienda.descripcion || vivienda.nombre} — ${costo.toLocaleString("es-MX")} CORPOS / 42 DÍAS`,
+                            vivienda.id
+                        ));
+                    });
+                    selectorViviendaGrupoDM.disabled = !viviendas.length;
+                    notaViviendaGrupoDM.textContent = "La primera vivienda es opcional y se cobrará en la misma operación que los servicios elegidos.";
+                }
+            }
+        }
+        actualizarTotalGrupoDM();
+    }
+
+    selectorViviendaGrupoDM.addEventListener("change", actualizarTotalGrupoDM);
+
+    botonGrupoDM.addEventListener("click", async () => {
+        const personajeId = selectorPersonaje.value;
+        if (!usuarioEsDM || !personajeId) {
+            mensajeGrupoDM.textContent = "Selecciona primero el personaje que recibirá los servicios.";
+            mensajeGrupoDM.classList.add("error");
+            return;
+        }
+        const gastoIds = [...opcionesGrupoDM.querySelectorAll('input[name="dm-group-service"]:checked')].map(input => input.value);
+        const viviendaId = selectorViviendaGrupoDM.disabled ? "" : selectorViviendaGrupoDM.value;
+        if (!gastoIds.length && !viviendaId) {
+            mensajeGrupoDM.textContent = "Selecciona uno o más servicios, o una primera vivienda.";
+            mensajeGrupoDM.classList.add("error");
+            return;
+        }
+        const seleccionado = selectorPersonaje.selectedOptions[0]?.textContent.trim() || "la ficha seleccionada";
+        const gastos = window.nightXityGastosVida || {};
+        const catalogoServicios = [...(gastos.gastos_obligatorios || []), ...(gastos.gastos_opcionales || [])];
+        const conceptos = gastoIds.map(id => catalogoServicios.find(item => item.id === id)?.nombre || id);
+        const vivienda = (gastos.viviendas || []).find(item => item.id === viviendaId);
+        if (vivienda) conceptos.push(vivienda.descripcion || vivienda.nombre || viviendaId);
+        const total = Number(totalGrupoDM.textContent.replace(/[^0-9,.-]/g, "").replace(/,/g, "")) || 0;
+        if (!window.confirm(`Se activarán ${conceptos.join(", ")} para ${seleccionado}. Cargo inicial estimado: ${total.toLocaleString("es-MX")} CORPOS. La operación se aplicará completa o no se cobrará nada. ¿Continuar?`)) return;
+
+        botonGrupoDM.disabled = true;
+        mensajeGrupoDM.classList.remove("error");
+        mensajeGrupoDM.textContent = "VALIDANDO Y REGISTRANDO TODAS LAS ACTIVACIONES…";
+        try {
+            const { data, error } = await supabaseClient.rpc("activar_costos_vida_grupo_dm", {
+                p_personaje_id: personajeId,
+                p_gasto_ids: gastoIds,
+                p_vivienda_id: viviendaId || null
+            });
+            if (error) throw error;
+            if (!data?.exito) throw new Error(data?.mensaje || "Supabase no confirmó la operación.");
+            mensajeGrupoDM.textContent = `${data.cantidad} activaciones registradas. Cargo total: ${Number(data.cargo_total).toLocaleString("es-MX")} CORPOS. Saldo restante: ${Number(data.saldo_actual).toLocaleString("es-MX")} CORPOS.`;
+            await cargarEstadoEconomico(personajeId);
+        } catch (error) {
+            mensajeGrupoDM.textContent = "No se aplicó ningún cobro: " + error.message;
+            mensajeGrupoDM.classList.add("error");
+        } finally {
+            actualizarTotalGrupoDM();
+        }
+    });
+
+    async function cargarEstadoEconomico(personajeId) {
+        const panelEconomico = document.getElementById("estado-economico");
+        const listaServicios = document.getElementById("suscripciones-personaje");
+        const listaObligaciones = document.getElementById("obligaciones-personaje");
+        if (!personajeId) {
+            panelEconomico.hidden = true;
+            actualizarResumenPersonaje("", null);
+            return;
+        }
+
+        if (!window.nightXityTiendaLista) {
+            await new Promise(resolve => window.addEventListener("nightxity:tienda-lista", resolve, { once: true }));
+        }
+
+        const [fichaResult, suscripcionesResult, obligacionesResult] = await Promise.all([
+            supabaseClient.from("personajes")
+                .select("ficha")
+                .eq("id", personajeId)
+                .maybeSingle(),
+            supabaseClient.from("suscripciones_gastos_vida")
+                .select("id,gasto_id,costo,estado,proximo_cobro")
+                .eq("personaje_id", personajeId),
+            supabaseClient.from("obligaciones_gastos_vida")
+                .select("id,gasto_id,suscripcion_id,origen,monto_base,multa_mora,estado,vence_en")
+                .eq("personaje_id", personajeId)
+                .eq("estado", "mora")
+                .order("vence_en")
+        ]);
+        if (fichaResult.error) throw new Error("No se pudo consultar el saldo de la ficha: " + fichaResult.error.message);
+        if (!fichaResult.data) throw new Error("No se encontró la ficha seleccionada para consultar su saldo.");
+        actualizarResumenPersonaje(personajeId, fichaResult.data.ficha || {});
+        if (suscripcionesResult.error) throw new Error("No se pudieron consultar los servicios: " + suscripcionesResult.error.message);
+        if (obligacionesResult.error) throw new Error("No se pudieron consultar las deudas: " + obligacionesResult.error.message);
+
+        const suscripciones = suscripcionesResult.data || [];
+        const porGasto = new Map(suscripciones.map(item => [item.gasto_id, item]));
+        document.querySelectorAll('.select-item[data-source="gasto-vida"], .select-item[data-source="vivienda"]').forEach(boton => {
+            const grupo = boton.dataset.grupo;
+            if (!["obligatorio", "opcional", "vivienda"].includes(grupo)) return;
+            const suscripcion = porGasto.get(boton.dataset.id);
+            boton.dataset.subscriptionId = suscripcion?.id || "";
+            boton.dataset.subscriptionState = suscripcion?.estado || "";
+            if (suscripcion?.estado === "activa") {
+                boton.disabled = true;
+                boton.textContent = "CORRIENDO";
+                boton.classList.add("running");
+                boton.title = suscripcion.proximo_cobro
+                    ? "Próximo cobro: " + new Date(suscripcion.proximo_cobro).toLocaleString("es-MX", { timeZone: "America/Cancun" })
+                    : "Servicio activo";
+            } else if (suscripcion?.estado === "suspendida") {
+                boton.disabled = false;
+                boton.classList.remove("running");
+                boton.textContent = grupo === "vivienda" ? "REACTIVAR VIVIENDA" : "REACTIVAR SERVICIO";
+                boton.title = "Liquidación: deuda + multa + reconexión + nueva cuota";
+            } else if (["obligatorio", "opcional"].includes(grupo)) {
+                boton.disabled = false;
+                boton.classList.remove("running");
+                boton.textContent = "ACTIVAR SERVICIO";
+            } else {
+                boton.disabled = false;
+                boton.classList.remove("running");
+                if (grupo === "vivienda") boton.textContent = "SOLICITAR AL ARQUITECTO";
+            }
+        });
+
+        if (usuarioEsDM) {
+            document.querySelectorAll('.select-item[data-source="gasto-vida"], .select-item[data-source="vivienda"]').forEach(boton => {
+                const esServicioPeriodico = ["obligatorio", "opcional"].includes(boton.dataset.grupo) && ["mensual", "diaria"].includes(boton.dataset.frequency);
+                if (!esServicioPeriodico && boton.dataset.source !== "vivienda") return;
+                if (boton.classList.contains("selected")) boton.click();
+                if (boton.dataset.subscriptionState === "suspendida") return;
+                boton.disabled = boton.dataset.subscriptionState === "activa";
+                boton.classList.remove("selected");
+                boton.textContent = boton.dataset.subscriptionState === "activa" ? "CORRIENDO" : "ELEGIR PARA ACTIVAR EN GRUPO";
+                boton.title = "Abre la activación grupal de esta Tienda; el servicio se añadirá a la selección del Arquitecto.";
+                if (!boton.dataset.groupJumpHandlerAttached) {
+                    boton.addEventListener("click", event => {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        activacionGrupoDM.open = true;
+                        if (boton.dataset.source === "vivienda") {
+                            selectorViviendaGrupoDM.value = boton.dataset.id;
+                        } else {
+                            const casilla = opcionesGrupoDM.querySelector(`input[name="dm-group-service"][value="${CSS.escape(boton.dataset.id)}"]`);
+                            if (casilla) casilla.checked = true;
+                        }
+                        actualizarTotalGrupoDM();
+                        activacionGrupoDM.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, true);
+                    boton.dataset.groupJumpHandlerAttached = "true";
+                }
+            });
+            await cargarActivacionGrupoDM(personajeId, suscripciones);
+        }
+
+        listaServicios.replaceChildren();
+        if (!suscripciones.length) {
+            const vacio = document.createElement("p");
+            vacio.textContent = "Aún no tienes servicios recurrentes activos o suspendidos.";
+            listaServicios.append(vacio);
+        } else {
+            suscripciones.forEach(item => {
+                const fila = document.createElement("p");
+                const siguiente = item.proximo_cobro
+                    ? " // PRÓXIMO CICLO: " + new Date(item.proximo_cobro).toLocaleString("es-MX", { timeZone: "America/Cancun" })
+                    : "";
+                fila.textContent = `${item.gasto_id} // ${item.estado.toUpperCase()} // ${Number(item.costo).toLocaleString("es-MX")} CORPOS${siguiente}`;
+                listaServicios.append(fila);
+            });
+        }
+
+        listaObligaciones.replaceChildren();
+        const obligaciones = obligacionesResult.data || [];
+        if (obligaciones.length) {
+            const cargosResult = await supabaseClient.from("cargos_reactivacion")
+                .select("obligacion_id,tipo,monto,multa_mora,estado")
+                .in("obligacion_id", obligaciones.map(item => item.id));
+            if (cargosResult.error) throw new Error("No se pudieron consultar los cargos de reactivación: " + cargosResult.error.message);
+            const cargosPorObligacion = new Map();
+            (cargosResult.data || []).forEach(cargo => {
+                const cargos = cargosPorObligacion.get(cargo.obligacion_id) || [];
+                cargos.push(cargo);
+                cargosPorObligacion.set(cargo.obligacion_id, cargos);
+            });
+
+            obligaciones.forEach(obligacion => {
+                const cargos = cargosPorObligacion.get(obligacion.id) || [];
+                const totalCargos = cargos.reduce((total, cargo) => total + Number(cargo.monto) + Number(cargo.multa_mora), 0);
+                const total = Number(obligacion.monto_base) + Number(obligacion.multa_mora) + totalCargos;
+                const tarjeta = document.createElement("div");
+                tarjeta.className = "deuda";
+                const detalle = document.createElement("p");
+                detalle.textContent = `${obligacion.gasto_id} // DEUDA ${Number(obligacion.monto_base).toLocaleString("es-MX")} + MULTA ${Number(obligacion.multa_mora).toLocaleString("es-MX")} + CARGOS ${totalCargos.toLocaleString("es-MX")} = ${total.toLocaleString("es-MX")} CORPOS`;
+                tarjeta.append(detalle);
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.className = "deuda-reactivar";
+                boton.dataset.obligacionId = obligacion.id;
+                boton.dataset.suscripcionId = obligacion.suscripcion_id || "";
+                boton.dataset.origen = obligacion.origen;
+                boton.textContent = obligacion.origen === "periodico" ? "LIQUIDAR Y REACTIVAR SERVICIO" : "LIQUIDAR OBLIGACIÓN APROBADA";
+                tarjeta.append(boton);
+                listaObligaciones.append(tarjeta);
+            });
+        } else {
+            const vacio = document.createElement("p");
+            vacio.textContent = "No tienes obligaciones vencidas.";
+            listaObligaciones.append(vacio);
+        }
+        panelEconomico.hidden = false;
+    }
+
+    async function cargarPersonajesDisponibles() {
+        const contenedor = document.getElementById("personajes-disponibles-contenedor");
+        const selector = document.getElementById("personaje-disponible");
+        const boton = document.getElementById("boton-elegir-personaje");
+        const { data, error } = await supabaseClient.rpc("listar_personajes_disponibles");
+        if (error) throw new Error("No se pudieron cargar los personajes disponibles: " + error.message);
+        selector.innerHTML = "";
+        selector.add(new Option("ELIGE UN PERSONAJE", ""));
+        (data || []).forEach(personaje => {
+            selector.add(new Option(
+                `${personaje.nombre_jugador ? personaje.nombre_jugador + " // " : ""}${personaje.nombre_clave} // ${personaje.clase || "SIN CLASE"}`,
+                personaje.id
+            ));
+        });
+        const sinDisponibles = !data || data.length === 0;
+        if (sinDisponibles) {
+            selector.innerHTML = "";
+            selector.add(new Option("NO HAY PERSONAJES DISPONIBLES O YA ALCANZASTE EL LÍMITE", ""));
+        }
+        boton.disabled = sinDisponibles;
+        contenedor.hidden = sinDisponibles;
+    }
+
+    async function cargarGestionPersonajesDM() {
+        const panelGestion = document.getElementById("dm-character-availability");
+        const lista = document.getElementById("dm-character-availability-list");
+        const estado = document.getElementById("dm-character-availability-message");
+        if (!usuarioEsDM || !panelGestion || !lista) return;
+        panelGestion.hidden = false;
+        lista.textContent = "CARGANDO PERSONAJES...";
+        estado.textContent = "";
+        estado.classList.remove("error");
+
+        const { data, error } = await supabaseClient.rpc("listar_personajes_dm_gestion");
+        if (error) throw new Error("No se pudo cargar la disponibilidad de personajes: " + error.message);
+        const personajes = (data || []).filter(personaje => !personaje.es_pnj);
+        lista.replaceChildren();
+        if (!personajes.length) {
+            lista.textContent = "NO HAY PERSONAJES PREEXISTENTES PARA ADMINISTRAR.";
+            return;
+        }
+
+        personajes.forEach(personaje => {
+            const archivado = Boolean(personaje.archivado_en);
+            const asignado = Boolean(personaje.asignado);
+            const fila = document.createElement("div");
+            fila.className = "dm-character-option";
+            const info = document.createElement("div");
+            info.className = "dm-character-option-info";
+            const nombre = personaje.nombre_jugador
+                ? personaje.nombre_jugador + " // " + personaje.nombre_clave
+                : personaje.nombre_clave;
+            info.append(document.createTextNode(nombre + " // " + (personaje.clase || "SIN CLASE")));
+            const etiqueta = document.createElement("span");
+            etiqueta.className = "dm-character-option-status";
+            etiqueta.textContent = archivado ? "DESACTIVADO // NO DISPONIBLE" : asignado ? "ASIGNADO // NO SE PUEDE DESACTIVAR" : "ACTIVO // DISPONIBLE SI NO SE ASIGNA";
+            info.append(etiqueta);
+
+            const boton = document.createElement("button");
+            boton.type = "button";
+            boton.textContent = archivado ? "ACTIVAR" : "DESACTIVAR";
+            boton.disabled = asignado && !archivado;
+            boton.addEventListener("click", async () => {
+                if (asignado && !archivado) return;
+                const accion = archivado ? "activar" : "desactivar";
+                if (!window.confirm(accion.toUpperCase() + " " + nombre + " para que deje de estar disponible o vuelva a estar disponible para jugadores? La ficha y su historial se conservan.")) return;
+                boton.disabled = true;
+                estado.classList.remove("error");
+                estado.textContent = accion.toUpperCase() + " PERSONAJE...";
+                try {
+                    const { data: resultado, error: errorCambio } = await supabaseClient.rpc("archivar_personaje_dm", {
+                        p_personaje_id: personaje.id,
+                        p_archivar: !archivado
+                    });
+                    if (errorCambio) throw errorCambio;
+                    if (!resultado?.exito) throw new Error("Supabase no confirmó el cambio de disponibilidad.");
+                    location.reload();
+                } catch (errorCambio) {
+                    estado.textContent = "No se pudo cambiar la disponibilidad: " + errorCambio.message;
+                    estado.classList.add("error");
+                    boton.disabled = false;
+                }
+            });
+            fila.append(info, boton);
+            lista.append(fila);
+        });
+    }
+
+    async function cargarPersonajesAsignados() {
+        const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+        if (userError || !user) throw new Error("No se pudo identificar la sesión.");
+
+        const perfilResult = await supabaseClient
+            .from("perfiles")
+            .select("rol")
+            .eq("id", user.id)
+            .maybeSingle();
+        if (perfilResult.error || !perfilResult.data) {
+            throw new Error("Tu perfil todavía no está listo. Confirma tu correo y vuelve a iniciar sesión.");
+        }
+
+        if (perfilResult.data.rol === "dm") {
+            usuarioEsDM = true;
+            window.nightXityStoreRole = "dm";
+            document.getElementById("acceso-titulo").textContent = "ECONOMÍA DE LA FICHA // ARQUITECTO";
+            const { data: personajes, error: personajesError } = await supabaseClient.from("personajes")
+                .select("id,nombre_clave,nombre_jugador,clase").is("archivado_en", null).order("nombre_clave");
+            if (personajesError) throw new Error("No se pudieron cargar los personajes: " + personajesError.message);
+            selectorPersonaje.innerHTML = "";
+            selectorPersonaje.add(new Option("ELIGE EL PERSONAJE QUE PAGARÁ LA COMPRA", ""));
+            (personajes || []).forEach(personaje => selectorPersonaje.add(new Option(
+                `${personaje.nombre_jugador ? personaje.nombre_jugador + " // " : ""}${personaje.nombre_clave} // ${personaje.clase || "SIN CLASE"}`,
+                personaje.id
+            )));
+            const guardado = localStorage.getItem("nightXity_personaje_dm_activo");
+            if ((personajes || []).some(personaje => personaje.id === guardado)) selectorPersonaje.value = guardado;
+
+            const etiquetaPersonaje = selectorContenedor.querySelector('label[for="personaje-asignado"]');
+            if (etiquetaPersonaje) etiquetaPersonaje.textContent = "PERSONAJE QUE PAGARÁ LA COMPRA:";
+            document.getElementById("personajes-disponibles-contenedor").hidden = true;
+            document.getElementById("crear-personaje-contenedor").hidden = true;
+            selectorContenedor.hidden = false;
+            panel.style.display = "block";
+            formulario.hidden = true;
+            destinoCompraDM.hidden = false;
+            actualizarDestinoCompraDM();
+            if (!selectorPersonaje.dataset.dmListenerAttached) {
+                selectorPersonaje.addEventListener("change", async () => {
+                    if (!selectorPersonaje.value) localStorage.removeItem("nightXity_personaje_dm_activo");
+                    else localStorage.setItem("nightXity_personaje_dm_activo", selectorPersonaje.value);
+                    actualizarDestinoCompraDM();
+                    try { await cargarEstadoEconomico(selectorPersonaje.value); }
+                    catch (error) { mensaje.textContent = "No se pudo cargar el saldo del personaje: " + error.message; }
+                });
+                selectorPersonaje.dataset.dmListenerAttached = "true";
+            }
+            const avisoDM = document.createElement("p");
+            avisoDM.textContent = "Elige una ficha antes de comprar. Citizen Net usará la misma selección.";
+            const enlaceDM = document.createElement("a");
+            enlaceDM.href = "citizen.html";
+            enlaceDM.className = "dm-access-link";
+            enlaceDM.textContent = "ABRIR CITIZEN COMO DM";
+            const botonCerrarDM = document.createElement("button");
+            botonCerrarDM.type = "button";
+            botonCerrarDM.textContent = "CERRAR SESIÓN";
+            botonCerrarDM.addEventListener("click", async () => {
+                const { error } = await supabaseClient.auth.signOut();
+                if (error) { mensaje.textContent = "No se pudo cerrar sesión: " + error.message; return; }
+                location.reload();
+            });
+            const avisoArquitecto = document.getElementById("dm-store-notice");
+            avisoArquitecto.hidden = false;
+            avisoArquitecto.replaceChildren(avisoDM, enlaceDM, botonCerrarDM);
+            await cargarGestionPersonajesDM();
+            mensaje.replaceChildren();
+            if (selectorPersonaje.value) await cargarEstadoEconomico(selectorPersonaje.value);
+            return;
+        }
+
+        if (perfilResult.data.rol !== "jugador") {
+            throw new Error("Esta cuenta no tiene acceso a la tienda de jugadores.");
+        }
+        window.nightXityStoreRole = "jugador";
+        document.getElementById("acceso-titulo").textContent = "ECONOMÍA DEL PERSONAJE";
+
+        const { data, error } = await supabaseClient
+            .from("asignaciones")
+            .select("personaje_id, personajes ( id, nombre_clave, nombre_jugador, clase )")
+            .eq("perfil_id", user.id);
+        if (error) throw new Error("No se pudieron consultar tus personajes: " + error.message);
+        const personajes = (data || []).map(row => row.personajes).filter(Boolean);
+        const personajeGuardado = localStorage.getItem("nightXity_personaje_activo");
+        if (personajeGuardado && !personajes.some(personaje => personaje.id === personajeGuardado)) {
+            localStorage.removeItem("nightXity_personaje_activo");
+        }
+
+        selectorPersonaje.innerHTML = "";
+        if (!personajes.length) {
+            selectorPersonaje.add(new Option("AÚN NO TIENES PERSONAJES ASIGNADOS", ""));
+        } else {
+            selectorPersonaje.add(new Option("SELECCIONA TU PERSONAJE ACTIVO", ""));
+            personajes.forEach(personaje => selectorPersonaje.add(new Option(
+                `${personaje.nombre_jugador ? personaje.nombre_jugador + " // " : ""}${personaje.nombre_clave} // ${personaje.clase || "SIN CLASE"}`,
+                personaje.id
+            )));
+            const guardado = localStorage.getItem("nightXity_personaje_activo");
+            if (personajes.some(personaje => personaje.id === guardado)) {
+                selectorPersonaje.value = guardado;
+            }
+        }
+
+        const perfil = perfilResult.data;
+        const crearContenedor = document.getElementById("crear-personaje-contenedor");
+        if (crearContenedor) crearContenedor.hidden = personajes.length >= 3;
+        document.getElementById("jugador-identificado").textContent =
+            `SESIÓN: ${user.email || "USUARIO AUTENTICADO"} // ROL: ${perfil.rol.toUpperCase()} // FICHAS: ${personajes.length}/3`;
+        panel.style.display = "block";
+        formulario.hidden = true;
+        selectorContenedor.hidden = false;
+        mensaje.textContent = selectorPersonaje.value
+            ? ""
+            : personajes.length
+                ? "Selecciona la ficha que realizará la compra."
+                : "Cuenta lista. Elige uno de los personajes disponibles.";
+
+        destinoCompraDM.hidden = true;
+        if (!selectorPersonaje.dataset.listenerAttached) {
+            selectorPersonaje.addEventListener("change", () => {
+                if (!selectorPersonaje.value) return;
+                localStorage.setItem("nightXity_personaje_activo", selectorPersonaje.value);
+                location.reload();
+            });
+            selectorPersonaje.dataset.listenerAttached = "true";
+        }
+        await cargarPersonajesDisponibles();
+        if (selectorPersonaje.value) await cargarEstadoEconomico(selectorPersonaje.value);
+    }
+
+    const validarCreacionPersonaje = () => {
+        const nombre = document.getElementById("nuevo-personaje-nombre").value.trim();
+        const clase = document.getElementById("nuevo-personaje-clase").value;
+        document.getElementById("boton-crear-personaje").disabled =
+            !nombre || nombre.length > 40 || !clase;
+    };
+    document.getElementById("nuevo-personaje-nombre").addEventListener("input", validarCreacionPersonaje);
+    document.getElementById("nuevo-personaje-clase").addEventListener("change", validarCreacionPersonaje);
+    document.getElementById("boton-crear-personaje").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        const nombre = document.getElementById("nuevo-personaje-nombre").value.trim();
+        const clase = document.getElementById("nuevo-personaje-clase").value;
+        const status = document.getElementById("crear-personaje-mensaje");
+        if (!nombre || nombre.length > 40 || !clase || button.disabled) return;
+
+        const claveActiva = "nightXity_personaje_activo";
+        const personajeAnterior = localStorage.getItem(claveActiva);
+        resumenPersonaje.hidden = true;
+        nombreResumenPersonaje.textContent = "";
+        saldoResumenPersonaje.textContent = "";
+        selectorPersonaje.value = "";
+        localStorage.removeItem(claveActiva);
+        button.disabled = true;
+        status.textContent = "CREANDO FICHA...";
+
+        try {
+            const { data: personajeId, error } = await supabaseClient.rpc("crear_personaje_jugador", {
+                p_nombre_jugador: nombre,
+                p_clase: clase
+            });
+            if (error) throw error;
+            if (typeof personajeId !== "string" || !personajeId) {
+                throw new Error("Supabase no devolvió el identificador de la ficha nueva.");
+            }
+            localStorage.setItem(claveActiva, personajeId);
+            status.textContent = "Ficha creada. Cargando su propia economía...";
+            location.reload();
+        } catch (error) {
+            if (personajeAnterior) localStorage.setItem(claveActiva, personajeAnterior);
+            status.textContent = "No se pudo crear el personaje: " + error.message;
+            validarCreacionPersonaje();
+        }
+    });
+
+    document.getElementById("personaje-disponible").addEventListener("change", event => {
+        document.getElementById("boton-elegir-personaje").disabled = !event.target.value;
+    });
+
+    document.getElementById("boton-elegir-personaje").addEventListener("click", async event => {
+        const boton = event.currentTarget;
+        const personajeId = document.getElementById("personaje-disponible").value;
+        if (!personajeId) return;
+        boton.disabled = true;
+        mensaje.textContent = "Asignando personaje...";
+        const { error } = await supabaseClient.rpc("gestionar_mis_personajes", {
+            p_accion: "elegir",
+            p_personaje_id: personajeId
+        });
+        if (error) {
+            mensaje.textContent = "No se pudo asignar el personaje: " + error.message;
+            boton.disabled = false;
+            return;
+        }
+        localStorage.setItem("nightXity_personaje_activo", personajeId);
+        mensaje.textContent = "Personaje asignado. Actualizando tu acceso...";
+        location.reload();
+    });
+
+    document.addEventListener("click", async event => {
+        const boton = event.target.closest(".deuda-reactivar");
+        if (!boton) return;
+        boton.disabled = true;
+        boton.textContent = "PROCESANDO LIQUIDACIÓN...";
+        try {
+            const esPeriodica = boton.dataset.origen === "periodico";
+            const { data, error } = await supabaseClient.rpc(
+                esPeriodica ? "reactivar_servicio_gasto" : "reactivar_obligacion_aprobada",
+                esPeriodica
+                    ? { p_suscripcion_id: boton.dataset.suscripcionId }
+                    : { p_obligacion_id: boton.dataset.obligacionId }
+            );
+            if (error) throw error;
+            if (!data?.exito) {
+                mensaje.textContent = data?.mensaje || `Saldo insuficiente. Se requieren ${Number(data?.total || 0).toLocaleString("es-MX")} CORPOS; saldo actual ${Number(data?.saldo_actual || 0).toLocaleString("es-MX")} CORPOS.`;
+                await cargarEstadoEconomico(selectorPersonaje.value);
+                return;
+            }
+            mensaje.textContent = `Liquidación completada: ${Number(data.total || 0).toLocaleString("es-MX")} CORPOS. Saldo restante: ${Number(data.saldo_actual || 0).toLocaleString("es-MX")} CORPOS.`;
+            await cargarEstadoEconomico(selectorPersonaje.value);
+        } catch (error) {
+            mensaje.textContent = "No se pudo completar la liquidación: " + error.message;
+            boton.disabled = false;
+            boton.textContent = boton.dataset.origen === "periodico" ? "LIQUIDAR Y REACTIVAR SERVICIO" : "LIQUIDAR OBLIGACIÓN APROBADA";
+        }
+    });
+
+        document.addEventListener("click", async event => {
+        const boton = event.target.closest(".buy-button");
+        if (!boton) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        mensajeCompra.textContent = "";
+        mensajeCompra.classList.remove("error");
+        boton.disabled = true;
+        boton.textContent = "PROCESANDO...";
+
+        try {
+            const { data: { user }, error: authError } =
+                await supabaseClient.auth.getUser();
+
+            if (authError || !user) {
+                mostrarAcceso();
+                throw new Error("Inicia sesión para continuar.");
+            }
+
+            const personajeId = selectorPersonaje.value;
+            if (!personajeId) {
+                mostrarAcceso();
+                throw new Error("Selecciona el personaje que realizará la operación.");
+            }
+
+            const seleccionados = Array.from(
+                document.querySelectorAll(".select-item.selected")
+            );
+
+            if (!seleccionados.length) {
+                throw new Error("No hay productos ni viviendas seleccionados.");
+            }
+            if (usuarioEsDM && seleccionados.some(item => item.dataset.source)) {
+                throw new Error("Para activar varios servicios en una sola operación, usa ACTIVAR COSTOS DE VIDA EN GRUPO en la sección Vida Cotidiana.");
+            }
+
+            const vivienda = seleccionados.filter(
+                item => item.dataset.source === "vivienda"
+            );
+            const suspendidos = seleccionados.filter(
+                item => item.dataset.subscriptionState === "suspendida"
+            );
+            const serviciosRecurrentes = seleccionados.filter(item =>
+                item.dataset.source === "gasto-vida" &&
+                ["obligatorio", "opcional"].includes(item.dataset.grupo) &&
+                ["mensual", "diaria"].includes(item.dataset.frequency)
+            );
+
+            if (suspendidos.length) {
+                if (seleccionados.length !== 1) {
+                    throw new Error("Liquida y reactiva un servicio a la vez.");
+                }
+                const { data, error } = await supabaseClient.rpc(
+                    "reactivar_servicio_gasto",
+                    { p_suscripcion_id: suspendidos[0].dataset.subscriptionId }
+                );
+                if (error) throw error;
+                if (!data?.exito) {
+                    mensajeCompra.textContent = data?.mensaje || `Saldo insuficiente. Liquidación: ${Number(data?.total || 0).toLocaleString("es-MX")} CORPOS; saldo: ${Number(data?.saldo_actual || 0).toLocaleString("es-MX")} CORPOS.`;
+                    await cargarEstadoEconomico(personajeId);
+                    return;
+                }
+                mensajeCompra.textContent = `Servicio reactivado. Total liquidado: ${Number(data.total).toLocaleString("es-MX")} CORPOS. Saldo restante: ${Number(data.saldo_actual).toLocaleString("es-MX")} CORPOS.`;
+                await cargarEstadoEconomico(personajeId);
+            } else if (serviciosRecurrentes.length) {
+                if (seleccionados.length !== serviciosRecurrentes.length) {
+                    throw new Error("Activa los servicios periódicos en una operación separada de productos y solicitudes.");
+                }
+                const { data, error } = await supabaseClient.rpc(
+                    "activar_costos_vida_grupo",
+                    {
+                        p_personaje_id: personajeId,
+                        p_gasto_ids: serviciosRecurrentes.map(item => item.dataset.id),
+                        p_vivienda_id: null
+                    }
+                );
+                if (error) throw error;
+                if (!data?.exito) {
+                    mensajeCompra.textContent = data?.mensaje || "No se pudo activar el servicio.";
+                    await cargarEstadoEconomico(personajeId);
+                    return;
+                }
+                mensajeCompra.textContent = `${Number(data.cantidad || serviciosRecurrentes.length)} servicios activados. Cargo inicial: ${Number(data.cargo_total).toLocaleString("es-MX")} CORPOS. Saldo restante: ${Number(data.saldo_actual).toLocaleString("es-MX")} CORPOS.`;
+                await cargarEstadoEconomico(personajeId);
+            } else if (vivienda.length) {
+                if (seleccionados.length !== 1) {
+                    throw new Error("Procesa la vivienda por separado de otros artículos.");
+                }
+
+                const viviendaId = vivienda[0].dataset.id;
+                const { data, error } = await supabaseClient.rpc(
+                    "solicitar_cambio_vivienda",
+                    {
+                        p_personaje_id: personajeId,
+                        p_vivienda_id: viviendaId
+                    }
+                );
+
+                if (error) throw error;
+                if (!data || data.exito !== true) {
+                    throw new Error("Supabase no confirmó la operación de vivienda.");
+                }
+
+                mensajeCompra.textContent =
+                    `Solicitud enviada al Arquitecto para ${data.vivienda}. No se cobrará hasta que la apruebe.`;
+            } else {
+    const eventos = seleccionados.filter(
+        item =>
+            item.dataset.source === "gasto-vida" &&
+            item.dataset.grupo === "evento"
+    );
+
+    if (eventos.length) {
+        if (seleccionados.length !== 1) {
+            throw new Error("Solicita un evento a la vez.");
+        }
+
+        const { data, error } = await supabaseClient.rpc(
+            "solicitar_gasto_evento",
+            {
+                p_personaje_id: personajeId,
+                p_evento_id: eventos[0].dataset.id
+            }
+        );
+
+        if (error) throw error;
+        if (!data || data.exito !== true) {
+            throw new Error("Supabase no confirmó la solicitud del evento.");
+        }
+
+        mensajeCompra.textContent =
+            `Solicitud enviada al Arquitecto para ${data.evento}. No se cobrará hasta que la apruebe.`;
+    } else {
+        const variables = seleccionados.filter(
+            item => item.dataset.source === "gasto-vida" && item.dataset.grupo === "variable"
+        );
+
+        if (variables.length) {
+            if (seleccionados.length !== 1) throw new Error("Solicita un gasto variable a la vez.");
+            const { data, error } = await supabaseClient.rpc("solicitar_gasto_variable", {
+                p_personaje_id: personajeId,
+                p_gasto_id: variables[0].dataset.id
+            });
+            if (error) throw error;
+            if (!data?.exito) throw new Error("Supabase no confirmó la solicitud variable.");
+            mensajeCompra.textContent = `Solicitud enviada al DM para ${data.gasto}. No se cobrará hasta su aprobación.`;
+        } else {
+        if (seleccionados.some(
+            item => item.dataset.source === "gasto-vida"
+        )) {
+            throw new Error(
+                "Este cargo no se procesa como compra instantánea."
+            );
+        }
+
+        if (usuarioEsDM) {
+            const personajeElegido = selectorPersonaje.selectedOptions[0]?.textContent.trim() || "PERSONAJE SIN SELECCIONAR";
+            const totalCompra = seleccionados.reduce((total, item) => total + Number(item.dataset.price || 0), 0);
+            if (!window.confirm(`¿Confirmas la compra por ${totalCompra.toLocaleString("es-MX")} CORPOS para ${personajeElegido}? El importe se descontará del saldo de esa ficha.`)) {
+                boton.disabled = false;
+                boton.textContent = "COMPRAR";
+                return;
+            }
+        }
+        const productos = seleccionados.map(item => item.dataset.id);
+        const { data, error } = await supabaseClient.rpc(
+            "realizar_compra_multiple",
+            {
+                p_personaje_id: personajeId,
+                p_productos: productos
+            }
+        );
+
+        if (error) throw error;
+        if (!data || data.exito !== true) {
+            throw new Error("Supabase no confirmó la compra.");
+        }
+
+        (data.productos || []).forEach(producto => {
+            if (producto.restantes === null || producto.restantes === undefined) return;
+            const botonProducto = Array.from(
+                document.querySelectorAll(".select-item[data-id]")
+            ).find(item =>
+                item.dataset.id === producto.id &&
+                !item.dataset.source
+            );
+            if (!botonProducto) return;
+
+            botonProducto.dataset.stockManaged = "true";
+            botonProducto.dataset.stockCount = String(producto.restantes);
+            const estadoStock = botonProducto.closest(".item")?.querySelector(".item-stock");
+            if (estadoStock) {
+                estadoStock.textContent =
+                    "EXISTENCIAS: " + Number(producto.restantes).toLocaleString("es-MX");
+                estadoStock.classList.toggle("depleted", Number(producto.restantes) === 0);
+            }
+            if (Number(producto.restantes) === 0) {
+                botonProducto.disabled = true;
+                botonProducto.classList.remove("selected");
+                botonProducto.textContent = "AGOTADO";
+            }
+        });
+
+        mensajeCompra.textContent =
+            "Compra confirmada para " + data.personaje +
+            ". Total: " + Number(data.total).toLocaleString("es-MX") +
+            " CORPOS. Saldo restante: " +
+            Number(data.saldo_actual).toLocaleString("es-MX") + " CORPOS.";
+        await cargarEstadoEconomico(personajeId);
+        }
+    }
+}
+
+            seleccionados.forEach(item => {
+                item.classList.remove("selected");
+                if (item.dataset.stockManaged === "true" && Number(item.dataset.stockCount) <= 0) {
+                    item.disabled = true;
+                    item.textContent = "AGOTADO";
+                    return;
+                }
+                if (item.dataset.subscriptionState === "activa") { item.textContent = "CORRIENDO"; item.classList.add("running"); item.disabled = true; }
+                else if (item.dataset.subscriptionState === "suspendida") item.textContent = item.dataset.grupo === "vivienda" ? "REACTIVAR VIVIENDA" : "REACTIVAR SERVICIO";
+                else if (item.dataset.grupo === "variable") item.textContent = "SOLICITAR AL DM";
+                else if (item.dataset.source === "vivienda") item.textContent = "SOLICITAR AL ARQUITECTO";
+                else if (["obligatorio", "opcional"].includes(item.dataset.grupo) && ["mensual", "diaria"].includes(item.dataset.frequency)) item.textContent = "ACTIVAR SERVICIO";
+                else item.textContent = "SELECCIONAR";
+            });
+
+            document.getElementById("selected-products").textContent =
+                "Operación registrada en DunoXuXa.";
+        } catch (error) {
+            mensajeCompra.textContent = "Operación no completada: " + error.message;
+            mensajeCompra.classList.add("error");
+        } finally {
+            boton.disabled = false;
+            const selecciones = [...document.querySelectorAll(".select-item.selected")];
+            const sonPeriodicos = selecciones.length > 0 && selecciones.every(item =>
+                item.dataset.source === "gasto-vida" &&
+                ["obligatorio", "opcional"].includes(item.dataset.grupo) &&
+                ["mensual", "diaria"].includes(item.dataset.frequency)
+            );
+            const seleccion = selecciones[0];
+            boton.textContent = !seleccion ? "COMPRAR"
+                : sonPeriodicos ? `ACTIVAR ${selecciones.length} SERVICIO${selecciones.length === 1 ? "" : "S"}`
+                : ["evento", "variable"].includes(seleccion.dataset.grupo) ? "SOLICITAR AL DM"
+                : seleccion.dataset.subscriptionState === "suspendida" ? "REACTIVAR SERVICIO"
+                : seleccion.dataset.source === "vivienda" ? "SOLICITAR AL ARQUITECTO"
+                : "COMPRAR";
+        }
+    }, true);
+
+    const botonCrearCuenta = document.getElementById("boton-crear-cuenta");
+    let creacionCuentaEnCurso = false;
+
+    botonCrearCuenta.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (creacionCuentaEnCurso) return;
+
+        const email = document.getElementById("acceso-correo").value.trim();
+        const password = document.getElementById("acceso-contrasena").value;
+        if (!email || !password) {
+            mensaje.textContent = "Escribe tu correo y una contraseña de al menos 8 caracteres.";
+            return;
+        }
+        if (password.length < 8) {
+            mensaje.textContent = "La contraseña debe tener al menos 8 caracteres.";
+            return;
+        }
+
+        creacionCuentaEnCurso = true;
+        const textoOriginal = botonCrearCuenta.textContent;
+        botonCrearCuenta.disabled = true;
+        botonCrearCuenta.classList.add("access-loading");
+        botonCrearCuenta.setAttribute("aria-busy", "true");
+        botonCrearCuenta.textContent = "CREANDO CUENTA...";
+        mensaje.textContent = "Creando tu cuenta de jugador...";
+
+        try {
+            const { data, error } = await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                    emailRedirectTo: "https://femistri.github.io/night-xity/tienda.html"
+                }
+            });
+            if (error) {
+                const detalle = /rate.*(?:limit|exceed)|too many requests/i.test(error.message)
+                    ? "Supabase limitó temporalmente los intentos de alta por correo. Espera un poco antes de volver a intentarlo. No necesitas confirmar ni reenviar un correo."
+                    : error.message;
+                mensaje.textContent = "No se pudo crear la cuenta: " + detalle;
+                return;
+            }
+            if (!data.session) {
+                mensaje.textContent = "No se inició una sesión automáticamente. Prueba iniciar sesión con este correo y contraseña; si no puedes, usa «Olvidé mi contraseña».";
+                return;
+            }
+            try {
+                await cargarPersonajesAsignados();
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
+        } catch (error) {
+            mensaje.textContent = "No se pudo crear la cuenta: " + error.message;
+        } finally {
+            creacionCuentaEnCurso = false;
+            botonCrearCuenta.disabled = false;
+            botonCrearCuenta.classList.remove("access-loading");
+            botonCrearCuenta.removeAttribute("aria-busy");
+            botonCrearCuenta.textContent = textoOriginal;
+        }
+    });
+
+    const botonIniciarSesion = document.getElementById("boton-iniciar-sesion");
+    let inicioSesionEnCurso = false;
+
+    botonIniciarSesion.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (inicioSesionEnCurso) return;
+
+        const email = document.getElementById("acceso-correo").value.trim();
+        const password = document.getElementById("acceso-contrasena").value;
+        if (!email || !password) {
+            mensaje.textContent = "Escribe tu correo y contraseña.";
+            return;
+        }
+
+        inicioSesionEnCurso = true;
+        const textoOriginal = botonIniciarSesion.textContent;
+        botonIniciarSesion.disabled = true;
+        botonIniciarSesion.classList.add("access-loading");
+        botonIniciarSesion.setAttribute("aria-busy", "true");
+        botonIniciarSesion.textContent = "VERIFICANDO ACCESO...";
+        mensaje.textContent = "Verificando acceso. Espera, por favor...";
+
+        try {
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                mensaje.textContent = "No se pudo iniciar sesión: " + error.message;
+                return;
+            }
+
+            try {
+                await cargarPersonajesAsignados();
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
+        } catch (error) {
+            mensaje.textContent = "No se pudo completar el inicio de sesión: " + (error?.message || "Error inesperado.");
+        } finally {
+            inicioSesionEnCurso = false;
+            botonIniciarSesion.disabled = false;
+            botonIniciarSesion.classList.remove("access-loading");
+            botonIniciarSesion.removeAttribute("aria-busy");
+            botonIniciarSesion.textContent = textoOriginal;
+        }
+    });
+
+    const botonRecuperarContrasena = document.getElementById("boton-recuperar-contrasena");
+    let recuperacionContrasenaEnCurso = false;
+
+    botonRecuperarContrasena.addEventListener("click", async () => {
+        // El bloqueo se establece antes del primer await para impedir dobles envíos.
+        if (recuperacionContrasenaEnCurso) return;
+
+        const email = document.getElementById("acceso-correo").value.trim();
+
+        if (!email) {
+            mensaje.textContent = "Escribe el correo de la cuenta que quieres recuperar.";
+            return;
+        }
+
+        recuperacionContrasenaEnCurso = true;
+        const textoOriginal = botonRecuperarContrasena.textContent;
+        botonRecuperarContrasena.disabled = true;
+        botonRecuperarContrasena.classList.add("access-loading");
+        botonRecuperarContrasena.setAttribute("aria-busy", "true");
+        botonRecuperarContrasena.textContent = "ENVIANDO INSTRUCCIONES...";
+        mensaje.textContent = "Enviando instrucciones...";
+
+        try {
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                redirectTo: "https://femistri.github.io/night-xity/restablecer.html"
+            });
+
+            mensaje.textContent = error
+                ? "No se pudo enviar: " + error.message
+                : "Si ese correo está registrado, recibirás un enlace para cambiar la contraseña.";
+        } catch (error) {
+            mensaje.textContent = "No se pudo enviar: " + (error?.message || "Error inesperado.");
+        } finally {
+            recuperacionContrasenaEnCurso = false;
+            botonRecuperarContrasena.disabled = false;
+            botonRecuperarContrasena.classList.remove("access-loading");
+            botonRecuperarContrasena.removeAttribute("aria-busy");
+            botonRecuperarContrasena.textContent = textoOriginal;
+        }
+    });
+    document.getElementById("boton-cerrar-sesion").addEventListener("click", async () => {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) {
+            mensaje.textContent = "No se pudo cerrar sesión: " + error.message;
+            return;
+        }
+        localStorage.removeItem("nightXity_personaje_activo");
+        localStorage.removeItem("nightXity_personaje_dm_activo");
+        formulario.hidden = false;
+        selectorContenedor.hidden = true;
+        document.getElementById("acceso-contrasena").value = "";
+        mensaje.textContent = "Sesión cerrada.";
+    });
+
+    supabaseClient.auth.getSession().then(async ({ data, error }) => {
+        if (error || !data.session) return;
+        try {
+            await cargarPersonajesAsignados();
+        } catch (error) {
+            mensaje.textContent = error.message;
+        }
+    });
+})();
+</script>
+
+<script>
+(() => {
+    const refreshCloseControls = () => document.querySelectorAll("details").forEach(details => {
+        const rows = details.querySelectorAll(".item, .entry, label, .catalog-item").length;
+        const category = details.querySelector(":scope > summary")?.textContent.trim().toLocaleUpperCase("es-MX");
+        const alwaysClosable = ["VEHÍCULOS", "VARIOS"].includes(category);
+        const button = [...details.children].find(child => child.matches?.(".details-close"));
+        if ((rows > 15 || alwaysClosable) && !button) {
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "details-close";
+            close.textContent = "▲ CERRAR MENÚ";
+            close.addEventListener("click", () => { details.open = false; details.querySelector("summary")?.focus({ preventScroll: true }); });
+            details.append(close);
+        } else if (rows <= 15 && !alwaysClosable && button) button.remove();
+    });
+    refreshCloseControls();
+    new MutationObserver(() => requestAnimationFrame(refreshCloseControls)).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
+</body>
+
+</html>

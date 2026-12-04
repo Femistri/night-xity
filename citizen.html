@@ -1979,22 +1979,39 @@ if (esDM) {
         panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES DE PAGO PENDIENTES.";
     } else {
         const idsSolicitantes = [...new Set(solicitudesGlobales.map(pago => pago.solicitado_por).filter(Boolean))];
-        const { data: asignacionesSolicitantes, error: errorAsignacionesSolicitantes } = idsSolicitantes.length
-            ? await supabaseClient.from("asignaciones")
-                .select("perfil_id, personaje_id")
-                .in("perfil_id", idsSolicitantes)
-            : { data: [], error: null };
-        const personajePorSolicitante = new Map((asignacionesSolicitantes || []).map(asignacion => [
+        const [asignacionesSolicitantesResult, perfilesSolicitantesResult] = idsSolicitantes.length
+            ? await Promise.all([
+                supabaseClient.from("asignaciones")
+                    .select("perfil_id, personaje_id")
+                    .in("perfil_id", idsSolicitantes),
+                supabaseClient.from("perfiles")
+                    .select("id, rol")
+                    .in("id", idsSolicitantes)
+            ])
+            : [
+                { data: [], error: null },
+                { data: [], error: null }
+            ];
+        const errorAsignacionesSolicitantes = asignacionesSolicitantesResult.error;
+        const errorPerfilesSolicitantes = perfilesSolicitantesResult.error;
+        const personajePorSolicitante = new Map((asignacionesSolicitantesResult.data || []).map(asignacion => [
             `${asignacion.perfil_id}:${asignacion.personaje_id}`,
             asignacion.personaje_id
+        ]));
+        const rolPorSolicitante = new Map((perfilesSolicitantesResult.data || []).map(perfil => [
+            perfil.id,
+            perfil.rol
         ]));
         panelSolicitudesPagoDM.innerHTML = solicitudesGlobales.map(pago => {
             const obligacion = obligacionesGlobalesMap.get(pago.obligacion_id);
             const personajeAfectado = obligacion ? personajesGlobalesMap.get(obligacion.personaje_id) : null;
             const personajeSolicitanteId = personajePorSolicitante.get(`${pago.solicitado_por}:${obligacion?.personaje_id}`);
             const personajeSolicitante = personajeSolicitanteId ? personajesGlobalesMap.get(personajeSolicitanteId) : null;
-            const jugadorSolicitante = personajeSolicitante?.nombre_jugador || personajeAfectado?.nombre_jugador || "JUGADOR SIN NOMBRE";
-            const claveSolicitante = personajeSolicitante?.nombre_clave || "CUENTA SIN PERSONAJE ASIGNADO";
+            const rolSolicitante = rolPorSolicitante.get(pago.solicitado_por);
+            const jugadorSolicitante = personajeSolicitante?.nombre_jugador
+                || (rolSolicitante === "dm" ? "ARQUITECTO" : "CUENTA SIN IDENTIFICAR");
+            const claveSolicitante = personajeSolicitante?.nombre_clave
+                || (rolSolicitante === "dm" ? "SOLICITUD DEL ARQUITECTO" : "PERSONAJE SOLICITANTE NO IDENTIFICADO");
             return `<div class="dm-global-request">
                 <span class="dm-request-player">${escaparHTML(jugadorSolicitante)} — ${escaparHTML(claveSolicitante)}</span>
                 <div class="item-info">PERSONAJE DE LA OBLIGACIÓN: ${escaparHTML(personajeAfectado?.nombre_clave || "NO ENCONTRADO")}<br>OBLIGACIÓN: ${escaparHTML(nombreVivienda(obligacion?.gasto_id || "OBLIGACIÓN"))}<br>IMPORTE SOLICITADO: ${formatoCorpos(pago.monto)}<br>SALDO ACTUAL: ${formatoCorpos(obligacion ? saldoGlobal(obligacion) : 0)}<br>FECHA: ${formatoFechaObligacion(pago.solicitado_en)}</div>
@@ -2002,7 +2019,7 @@ if (esDM) {
                 <button type="button" data-resolver-pago-obligacion="${pago.id}" data-aprobar-pago="false">RECHAZAR</button>
             </div>`;
         }).join("");
-        if (errorAsignacionesSolicitantes) {
+        if (errorAsignacionesSolicitantes || errorPerfilesSolicitantes) {
             panelSolicitudesPagoDM.insertAdjacentHTML("afterbegin", '<div class="item-info">AVISO: NO FUE POSIBLE IDENTIFICAR TODAS LAS CUENTAS SOLICITANTES.</div>');
         }
     }

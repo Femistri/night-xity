@@ -339,7 +339,7 @@
         <div id="dm-store-notice" hidden></div>
         <details id="dm-character-availability" hidden>
             <summary>GESTIONAR PERSONAJES DISPONIBLES PARA JUGADORES</summary>
-            <p>Activa o desactiva las fichas preexistentes que pueden elegir l@s jugadores. Desactivar conserva la ficha y su historial; solo se puede desactivar una ficha que no esté asignada.</p>
+            <p>Oculta o muestra fichas únicamente en la lista de nuevas elecciones. No archiva, desasigna ni modifica fichas ya asignadas, historial, servicios o economía. Las fichas asignadas no requieren este cambio.</p>
             <div id="dm-character-availability-list">CARGANDO PERSONAJES...</div>
             <div id="dm-character-availability-message" role="status" aria-live="polite"></div>
         </details>
@@ -1398,8 +1398,8 @@ cargarTienda().finally(() => {
         estado.textContent = "";
         estado.classList.remove("error");
 
-        const { data, error } = await supabaseClient.rpc("listar_personajes_dm_gestion");
-        if (error) throw new Error("No se pudo cargar la disponibilidad de personajes: " + error.message);
+        const { data, error } = await supabaseClient.rpc("listar_personajes_dm_visibilidad");
+        if (error) throw new Error("No se pudo cargar la visibilidad de personajes: " + error.message);
         const personajes = (data || []).filter(personaje => !personaje.es_pnj);
         lista.replaceChildren();
         if (!personajes.length) {
@@ -1410,6 +1410,7 @@ cargarTienda().finally(() => {
         personajes.forEach(personaje => {
             const archivado = Boolean(personaje.archivado_en);
             const asignado = Boolean(personaje.asignado);
+            const visible = personaje.visible_para_jugadores !== false;
             const fila = document.createElement("div");
             fila.className = "dm-character-option";
             const info = document.createElement("div");
@@ -1420,30 +1421,38 @@ cargarTienda().finally(() => {
             info.append(document.createTextNode(nombre + " // " + (personaje.clase || "SIN CLASE")));
             const etiqueta = document.createElement("span");
             etiqueta.className = "dm-character-option-status";
-            etiqueta.textContent = archivado ? "DESACTIVADO // NO DISPONIBLE" : asignado ? "ASIGNADO // NO SE PUEDE DESACTIVAR" : "ACTIVO // DISPONIBLE SI NO SE ASIGNA";
+            etiqueta.textContent = archivado
+                ? "ARCHIVADO // GESTIONAR DESDE ARCHIVADO"
+                : asignado
+                    ? "ASIGNADO // LA VISIBILIDAD SOLO AFECTA NUEVAS ELECCIONES"
+                    : visible
+                        ? "VISIBLE // DISPONIBLE PARA NUEVAS ELECCIONES"
+                        : "OCULTO // NO APARECE EN NUEVAS ELECCIONES";
             info.append(etiqueta);
 
             const boton = document.createElement("button");
             boton.type = "button";
-            boton.textContent = archivado ? "ACTIVAR" : "DESACTIVAR";
-            boton.disabled = asignado && !archivado;
+            boton.textContent = visible ? "OCULTAR A NUEVOS" : "MOSTRAR A NUEVOS";
+            boton.disabled = archivado || asignado;
             boton.addEventListener("click", async () => {
-                if (asignado && !archivado) return;
-                const accion = archivado ? "activar" : "desactivar";
-                if (!window.confirm(accion.toUpperCase() + " " + nombre + " para que deje de estar disponible o vuelva a estar disponible para jugadores? La ficha y su historial se conservan.")) return;
+                if (archivado || asignado) return;
+                const accion = visible ? "ocultar" : "mostrar";
+                if (!window.confirm(`${accion.toUpperCase()} ${nombre} únicamente de la lista para nuevas elecciones? Las asignaciones existentes, la ficha, el historial, los servicios y la economía no cambiarán.`)) return;
                 boton.disabled = true;
                 estado.classList.remove("error");
-                estado.textContent = accion.toUpperCase() + " PERSONAJE...";
+                estado.textContent = accion.toUpperCase() + " PARA NUEVAS ELECCIONES...";
                 try {
-                    const { data: resultado, error: errorCambio } = await supabaseClient.rpc("archivar_personaje_dm", {
+                    const { data: resultado, error: errorCambio } = await supabaseClient.rpc("cambiar_visibilidad_personaje_dm", {
                         p_personaje_id: personaje.id,
-                        p_archivar: !archivado
+                        p_visible: !visible
                     });
                     if (errorCambio) throw errorCambio;
-                    if (!resultado?.exito) throw new Error("Supabase no confirmó el cambio de disponibilidad.");
-                    location.reload();
+                    if (!resultado?.exito) throw new Error("Supabase no confirmó el cambio de visibilidad.");
+                    await cargarGestionPersonajesDM();
+                    await cargarPersonajesDisponibles();
+                    estado.textContent = "VISIBILIDAD ACTUALIZADA. LA FICHA Y SUS SERVICIOS NO SE MODIFICARON.";
                 } catch (errorCambio) {
-                    estado.textContent = "No se pudo cambiar la disponibilidad: " + errorCambio.message;
+                    estado.textContent = "No se pudo cambiar la visibilidad: " + errorCambio.message;
                     estado.classList.add("error");
                     boton.disabled = false;
                 }

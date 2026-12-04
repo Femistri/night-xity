@@ -1811,8 +1811,16 @@ const { data: solicitudesEventosGlobales, error: errorSolicitudesEventosGlobales
 // Alias de compatibilidad: algunas versiones anteriores usaban el nombre singular.
 const errorSolicitudesEventosGlobal = errorSolicitudesEventosGlobales;
 const viviendasCatalogo = gastosVida.vivienda || [];
-const nombreVivienda = id =>
-    viviendasCatalogo.find(vivienda => vivienda.id === id)?.descripcion || id;
+const catalogoGastosVida = [
+    ...viviendasCatalogo,
+    ...(gastosVida.gastos_obligatorios || []),
+    ...(gastosVida.gastos_opcionales || []),
+    ...(gastosVida.variables || [])
+];
+const nombreVivienda = id => {
+    const gasto = catalogoGastosVida.find(item => item.id === id);
+    return gasto?.descripcion || gasto?.nombre || id;
+};
 
 // Obligaciones y pagos: consulta del libro de deuda y operaciones mediante RPC.
 const panelObligaciones = document.getElementById("citizen-obligations-section");

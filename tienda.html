@@ -49,6 +49,30 @@
         #dm-group-activation button:disabled { opacity:.55; cursor:not-allowed; }
         #dm-group-activation-message { margin-top:10px; color:#aaa; }
         #dm-group-activation-message.error { color:#ff8585; }
+        #dm-character-availability { margin:18px 0; }
+        #dm-character-availability[hidden] { display:none; }
+        #dm-character-availability-list { margin-top:12px; }
+        .dm-character-option { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; border-bottom:1px solid #333; }
+        .dm-character-option-info { min-width:0; overflow-wrap:anywhere; color:#ccc; font-size:13px; line-height:1.5; }
+        .dm-character-option-status { display:block; margin-top:3px; color:#888; font-size:10px; letter-spacing:1px; }
+        .dm-character-option button { flex:0 0 auto; padding:8px 12px; border:1px solid #00ff9c; background:transparent; color:#00ff9c; cursor:pointer; }
+        .dm-character-option button:disabled { opacity:.45; cursor:not-allowed; }
+        #dm-character-availability-message { margin-top:10px; color:#aaa; }
+        #dm-character-availability-message.error { color:#ff8585; }
+
+        @media (max-width: 640px) {
+            header { padding:20px 16px; }
+            h1 { font-size:clamp(24px, 7vw, 34px); letter-spacing:2px; overflow-wrap:anywhere; }
+            main { padding:22px 12px 48px; }
+            .panel { padding:16px 14px; min-width:0; }
+            .page-nav a { flex:1 1 auto; text-align:center; }
+            #acceso-jugador input, #acceso-jugador select,
+            #selector-personaje-contenedor select,
+            #crear-personaje-contenedor input,
+            #crear-personaje-contenedor select { width:100%; max-width:100%; min-width:0; }
+            .dm-character-option { align-items:flex-start; flex-wrap:wrap; }
+            .dm-character-option button { width:100%; }
+        }
 
         * {
             box-sizing: border-box;
@@ -313,6 +337,12 @@
         <h2 id="acceso-titulo">ACCESO CIUDADANO // SESIÓN Y ROL</h2>
         <h3>IDENTIFICACIÓN DE SESIÓN</h3>
         <div id="dm-store-notice" hidden></div>
+        <details id="dm-character-availability" hidden>
+            <summary>GESTIONAR PERSONAJES DISPONIBLES PARA JUGADORES</summary>
+            <p>Activa o desactiva las fichas preexistentes que pueden elegir l@s jugadores. Desactivar conserva la ficha y su historial; solo se puede desactivar una ficha que no esté asignada.</p>
+            <div id="dm-character-availability-list">CARGANDO PERSONAJES...</div>
+            <div id="dm-character-availability-message" role="status" aria-live="polite"></div>
+        </details>
         <div id="selector-personaje-contenedor" hidden>
             <h3>PERSONAJES // CUENTA CIUDADANA</h3>
             <p id="jugador-identificado"></p>
@@ -334,22 +364,24 @@
                 </select>
                 <button id="boton-elegir-personaje" type="button" disabled>ELEGIR FICHA EXISTENTE</button>
             </div>
-            <div id="crear-personaje-contenedor" class="item">
-                <h3>CREAR UNA FICHA NUEVA</h3>
-                <p class="item-info">Escribe el nombre de tu personaje y elige su clase. Se creará una ficha básica para completar en Citizen Net. Saldo inicial: 4,710 CORPOS.</p>
-                <label for="nuevo-personaje-nombre">NOMBRE DEL PERSONAJE</label>
-                <input id="nuevo-personaje-nombre" type="text" maxlength="40" autocomplete="off" placeholder="ESCRIBE UN NOMBRE">
-                <label for="nuevo-personaje-clase">CLASE</label>
-                <select id="nuevo-personaje-clase">
-                    <option value="">ELIGE UNA CLASE</option>
-                    <option value="Link">Link</option>
-                    <option value="Data">Data</option>
-                    <option value="Microchip">Microchip</option>
-                    <option value="Backup">Backup</option>
-                </select>
-                <button id="boton-crear-personaje" type="button" disabled>CREAR PERSONAJE</button>
-                <div id="crear-personaje-mensaje" role="status" aria-live="polite"></div>
-            </div>
+            <details id="crear-personaje-contenedor">
+                <summary>CREAR UNA FICHA NUEVA</summary>
+                <div class="item">
+                    <p class="item-info">Escribe el nombre de tu personaje y elige su clase. Se creará una ficha básica para completar en Citizen Net. Saldo inicial: 4,710 CORPOS. Puedes tener hasta tres fichas por cuenta.</p>
+                    <label for="nuevo-personaje-nombre">NOMBRE DEL PERSONAJE</label>
+                    <input id="nuevo-personaje-nombre" type="text" maxlength="40" autocomplete="off" placeholder="ESCRIBE UN NOMBRE">
+                    <label for="nuevo-personaje-clase">CLASE</label>
+                    <select id="nuevo-personaje-clase">
+                        <option value="">ELIGE UNA CLASE</option>
+                        <option value="Link">Link</option>
+                        <option value="Data">Data</option>
+                        <option value="Microchip">Microchip</option>
+                        <option value="Backup">Backup</option>
+                    </select>
+                    <button id="boton-crear-personaje" type="button" disabled>CREAR PERSONAJE</button>
+                    <div id="crear-personaje-mensaje" role="status" aria-live="polite"></div>
+                </div>
+            </details>
         </div>
         <div id="formulario-acceso">
             <p>Inicia sesión o crea una cuenta para continuar como jugador.</p>
@@ -1356,6 +1388,71 @@ cargarTienda().finally(() => {
         contenedor.hidden = sinDisponibles;
     }
 
+    async function cargarGestionPersonajesDM() {
+        const panelGestion = document.getElementById("dm-character-availability");
+        const lista = document.getElementById("dm-character-availability-list");
+        const estado = document.getElementById("dm-character-availability-message");
+        if (!usuarioEsDM || !panelGestion || !lista) return;
+        panelGestion.hidden = false;
+        lista.textContent = "CARGANDO PERSONAJES...";
+        estado.textContent = "";
+        estado.classList.remove("error");
+
+        const { data, error } = await supabaseClient.rpc("listar_personajes_dm_gestion");
+        if (error) throw new Error("No se pudo cargar la disponibilidad de personajes: " + error.message);
+        const personajes = (data || []).filter(personaje => !personaje.es_pnj);
+        lista.replaceChildren();
+        if (!personajes.length) {
+            lista.textContent = "NO HAY PERSONAJES PREEXISTENTES PARA ADMINISTRAR.";
+            return;
+        }
+
+        personajes.forEach(personaje => {
+            const archivado = Boolean(personaje.archivado_en);
+            const asignado = Boolean(personaje.asignado);
+            const fila = document.createElement("div");
+            fila.className = "dm-character-option";
+            const info = document.createElement("div");
+            info.className = "dm-character-option-info";
+            const nombre = personaje.nombre_jugador
+                ? personaje.nombre_jugador + " // " + personaje.nombre_clave
+                : personaje.nombre_clave;
+            info.append(document.createTextNode(nombre + " // " + (personaje.clase || "SIN CLASE")));
+            const etiqueta = document.createElement("span");
+            etiqueta.className = "dm-character-option-status";
+            etiqueta.textContent = archivado ? "DESACTIVADO // NO DISPONIBLE" : asignado ? "ASIGNADO // NO SE PUEDE DESACTIVAR" : "ACTIVO // DISPONIBLE SI NO SE ASIGNA";
+            info.append(etiqueta);
+
+            const boton = document.createElement("button");
+            boton.type = "button";
+            boton.textContent = archivado ? "ACTIVAR" : "DESACTIVAR";
+            boton.disabled = asignado && !archivado;
+            boton.addEventListener("click", async () => {
+                if (asignado && !archivado) return;
+                const accion = archivado ? "activar" : "desactivar";
+                if (!window.confirm(accion.toUpperCase() + " " + nombre + " para que deje de estar disponible o vuelva a estar disponible para jugadores? La ficha y su historial se conservan.")) return;
+                boton.disabled = true;
+                estado.classList.remove("error");
+                estado.textContent = accion.toUpperCase() + " PERSONAJE...";
+                try {
+                    const { data: resultado, error: errorCambio } = await supabaseClient.rpc("archivar_personaje_dm", {
+                        p_personaje_id: personaje.id,
+                        p_archivar: !archivado
+                    });
+                    if (errorCambio) throw errorCambio;
+                    if (!resultado?.exito) throw new Error("Supabase no confirmó el cambio de disponibilidad.");
+                    location.reload();
+                } catch (errorCambio) {
+                    estado.textContent = "No se pudo cambiar la disponibilidad: " + errorCambio.message;
+                    estado.classList.add("error");
+                    boton.disabled = false;
+                }
+            });
+            fila.append(info, boton);
+            lista.append(fila);
+        });
+    }
+
     async function cargarPersonajesAsignados() {
         const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
         if (userError || !user) throw new Error("No se pudo identificar la sesión.");
@@ -1421,6 +1518,7 @@ cargarTienda().finally(() => {
             const avisoArquitecto = document.getElementById("dm-store-notice");
             avisoArquitecto.hidden = false;
             avisoArquitecto.replaceChildren(avisoDM, enlaceDM, botonCerrarDM);
+            await cargarGestionPersonajesDM();
             mensaje.replaceChildren();
             if (selectorPersonaje.value) await cargarEstadoEconomico(selectorPersonaje.value);
             return;
@@ -1438,6 +1536,10 @@ cargarTienda().finally(() => {
             .eq("perfil_id", user.id);
         if (error) throw new Error("No se pudieron consultar tus personajes: " + error.message);
         const personajes = (data || []).map(row => row.personajes).filter(Boolean);
+        const personajeGuardado = localStorage.getItem("nightXity_personaje_activo");
+        if (personajeGuardado && !personajes.some(personaje => personaje.id === personajeGuardado)) {
+            localStorage.removeItem("nightXity_personaje_activo");
+        }
 
         selectorPersonaje.innerHTML = "";
         if (!personajes.length) {
@@ -1494,21 +1596,35 @@ cargarTienda().finally(() => {
         const nombre = document.getElementById("nuevo-personaje-nombre").value.trim();
         const clase = document.getElementById("nuevo-personaje-clase").value;
         const status = document.getElementById("crear-personaje-mensaje");
-        if (!nombre || nombre.length > 40 || !clase) return;
+        if (!nombre || nombre.length > 40 || !clase || button.disabled) return;
+
+        const claveActiva = "nightXity_personaje_activo";
+        const personajeAnterior = localStorage.getItem(claveActiva);
+        resumenPersonaje.hidden = true;
+        nombreResumenPersonaje.textContent = "";
+        saldoResumenPersonaje.textContent = "";
+        selectorPersonaje.value = "";
+        localStorage.removeItem(claveActiva);
         button.disabled = true;
         status.textContent = "CREANDO FICHA...";
-        const { data: personajeId, error } = await supabaseClient.rpc("crear_personaje_jugador", {
-            p_nombre_jugador: nombre,
-            p_clase: clase
-        });
-        if (error) {
+
+        try {
+            const { data: personajeId, error } = await supabaseClient.rpc("crear_personaje_jugador", {
+                p_nombre_jugador: nombre,
+                p_clase: clase
+            });
+            if (error) throw error;
+            if (typeof personajeId !== "string" || !personajeId) {
+                throw new Error("Supabase no devolvió el identificador de la ficha nueva.");
+            }
+            localStorage.setItem(claveActiva, personajeId);
+            status.textContent = "Ficha creada. Cargando su propia economía...";
+            location.reload();
+        } catch (error) {
+            if (personajeAnterior) localStorage.setItem(claveActiva, personajeAnterior);
             status.textContent = "No se pudo crear el personaje: " + error.message;
             validarCreacionPersonaje();
-            return;
         }
-        localStorage.setItem("nightXity_personaje_activo", personajeId);
-        status.textContent = "Ficha creada. Abriendo Citizen Net...";
-        location.reload();
     });
 
     document.getElementById("personaje-disponible").addEventListener("change", event => {
@@ -1968,6 +2084,8 @@ cargarTienda().finally(() => {
             mensaje.textContent = "No se pudo cerrar sesión: " + error.message;
             return;
         }
+        localStorage.removeItem("nightXity_personaje_activo");
+        localStorage.removeItem("nightXity_personaje_dm_activo");
         formulario.hidden = false;
         selectorContenedor.hidden = true;
         document.getElementById("acceso-contrasena").value = "";
@@ -2009,4 +2127,3 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
-

@@ -2148,7 +2148,7 @@ if (!errorPerfil && perfilActual?.rol === "dm") {
             .from("solicitudes_gastos_vida")
             .select("id, gasto_id, importe_solicitado, mensaje, fecha_solicitud, personajes(nombre_clave, nombre_jugador)")
             .eq("tipo_solicitud", "cambio_vivienda")
-        .eq("personaje_id", personajeActivo.id)
+        
             .eq("estado", "pendiente")
             .order("fecha_solicitud", { ascending: true });
 

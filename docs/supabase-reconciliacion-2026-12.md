@@ -293,14 +293,19 @@ No fusionar hasta completar las verificaciones pendientes.
 
 ### 12.1. Catálogo de inventario
 
-Continúa pendiente resolver la discrepancia detectada entre:
+**Estado: conciliación cerrada el 9 de diciembre de 2026.**
 
-- Catálogo JSON: 175 registros.
-- Catálogo en Supabase: 158 registros.
+La revisión del catálogo JSON y de `public.catalogo_productos` quedó concluida:
 
-La diferencia es de 17 registros y todavía requiere comparación individual para determinar si corresponde a elementos faltantes, duplicados, reclasificaciones o diferencias de estructura.
+- El archivo JSON contiene 175 registros.
+- Se identificaron 17 filas vacías, excluidas del universo de comparación.
+- Supabase contiene 158 registros activos.
+- Se compararon 151 registros dentro del alcance acordado, sin diferencias pendientes que requieran cambios en Supabase.
+- Los casos expresamente excluidos por el usuario permanecen fuera de esta conciliación y no deben reabrirse.
 
-Debe conservarse la semántica de existencias:
+La revisión se realizó contra el catálogo maestro. No se modificaron datos de Supabase ni archivos de catálogo en GitHub.
+
+Se conserva la semántica de existencias:
 
 - `NULL` o `JSON null`: suministro ilimitado.
 - Valor entero, incluido `0`: existencia finita.

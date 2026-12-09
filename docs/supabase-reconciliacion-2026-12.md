@@ -353,7 +353,7 @@ La revisión preliminar de seguridad confirmó que las 16 tablas públicas base 
 
 **El estado actual es de reconciliación documental y comparación técnica avanzada, con auditorías de seguridad, economía y funcionamiento integral todavía pendientes.**
 
-La siguiente fase debe concentrarse en verificar las autorizaciones y dependencias de las funciones y probar los flujos económicos de extremo a extremo. La conciliación del catálogo de inventario está cerrada y no forma parte de los pendientes.flujos económicos de extremo a extremo.
+La siguiente fase debe concentrarse en verificar las autorizaciones y dependencias de las funciones y probar los flujos económicos de extremo a extremo. La conciliación del catálogo de inventario está cerrada y no forma parte de los pendientes.
 
 Hasta completar estas verificaciones, no se deberán ejecutar nuevamente las migraciones recuperadas ni fusionar la rama de reconciliación con `main`.
 

@@ -19,13 +19,17 @@ La revisión se realizó en modo de lectura.
 - No se modificó la rama `main`.
 - La rama de reconciliación se encuentra creada y parte del commit `3aac1bb2767cacf30336a5a79cb6ea904412302b`.
 
-## 3. Diferencia encontrada
 
-En GitHub se localizaron **18 archivos SQL** dentro de `supabase/migrations/`.
+## 3. Inventario actual
 
-En el historial `schema_migrations` de Supabase se localizaron **27 registros**.
+Consulta de solo lectura realizada el 9 de diciembre de 2026:
 
-Por lo tanto, existen nueve registros de migración de diciembre que no cuentan con un archivo correspondiente localizado en GitHub. También existen diferencias de versión y nombre en algunas migraciones anteriores.
+- Supabase registra 27 versiones en `schema_migrations`.
+- GitHub contiene 28 archivos SQL en `supabase/migrations/`.
+- Se reincorporaron nueve archivos de diciembre correspondientes a registros existentes en Supabase.
+- Se añadió un décimo archivo para documentar la funcionalidad de visibilidad de personajes.
+
+El archivo de visibilidad es una reconstrucción basada en el estado vivo de Supabase. No constituye una migración histórica ni aparece como versión registrada en `schema_migrations`.
 
 ## 4. Migraciones registradas en Supabase
 
@@ -59,19 +63,24 @@ Por lo tanto, existen nueve registros de migración de diciembre que no cuentan 
 | 20261204042320 | eventos_crear_obligacion_21_dias |
 | 20261204042342 | procesar_mora_eventos_ciclo_21_dias |
 
-## 5. Registros sin archivo localizado en GitHub
 
-Los siguientes nueve registros están presentes en Supabase y no se localizó su archivo SQL correspondiente en el repositorio:
+## 5. Recuperación de las nueve migraciones de diciembre
 
-- `20261203211219_restrict_mora_liquidation_to_dm`
-- `20261203225758_create_moras_obligaciones_history`
-- `20261203225936_create_pagos_obligaciones_ledger`
-- `20261204031603_add_obligation_payment_workflows`
-- `20261204032615_create_apply_compound_obligation_mora`
-- `20261204032750_integrate_compound_mora_and_keep_services_active`
-- `20261204033208_ajustar_reactivacion_sin_nueva_cuota_y_con_pagos_parciales`
-- `20261204042320_eventos_crear_obligacion_21_dias`
-- `20261204042342_procesar_mora_eventos_ciclo_21_dias`
+Los nueve archivos que faltaban ya están incorporados en la rama de reconciliación:
+
+- `20261203211219_restrict_mora_liquidation_to_dm.sql`
+- `20261203225758_create_moras_obligaciones_history.sql`
+- `20261203225936_create_pagos_obligaciones_ledger.sql`
+- `20261204031603_add_obligation_payment_workflows.sql`
+- `20261204032615_create_apply_compound_obligation_mora.sql`
+- `20261204032750_integrate_compound_mora_and_keep_services_active.sql`
+- `20261204033208_ajustar_reactivacion_sin_nueva_cuota_y_con_pagos_parciales.sql`
+- `20261204042320_eventos_crear_obligacion_21_dias.sql`
+- `20261204042342_procesar_mora_eventos_ciclo_21_dias.sql`
+
+Sus versiones y nombres corresponden a registros existentes en Supabase.
+
+La comparación exhaustiva del contenido SQL histórico con los archivos recuperados sigue pendiente.
 
 ## 6. Diferencias anteriores que requieren revisión
 
@@ -131,6 +140,7 @@ Este material puede ayudar a reconstruir el contexto, pero no sustituye los arch
 5. Resolver las diferencias de versiones y nombres antes de incorporar archivos al historial del repositorio.
 6. Verificar el contenido y el estado de cada archivo antes de preparar un commit.
 
+
 ## 10. Estado de cierre
 
 | Actividad | Estado |
@@ -138,10 +148,42 @@ Este material puede ayudar a reconstruir el contexto, pero no sustituye los arch
 | Rama de reconciliación creada | Completo |
 | Historial Supabase consultado | Completo |
 | Archivos GitHub inventariados | Completo |
-| Diferencias identificadas | Completo |
-| Definiciones actuales de funciones consultadas | Completo |
-| Nueve scripts originales recuperados | Pendiente |
-| Archivos incorporados a GitHub | Pendiente |
-| Verificación final de reconciliación | Pendiente |
+| Nueve migraciones reincorporadas | Completo |
+| Reconstrucción de visibilidad documentada | Completo |
+| Snapshot de funciones conservado | Completo |
+| Diferencias anteriores identificadas | Completo |
+| Comparación exhaustiva de SQL | Pendiente |
+| Revisión de dependencias y permisos | Pendiente |
+| Auditoría RLS | Pendiente |
+| Auditoría económica | Pendiente |
+| Pruebas integrales | Pendiente |
+| Fusión con main | No realizada |
 
-**Conclusión:** el historial de Supabase y el repositorio GitHub no están sincronizados. La reconciliación debe continuar mediante recuperación y documentación verificable del SQL, sin alterar la base de datos de producción ni reconstruir artificialmente el historial.
+
+## 11. Estado de la rama
+
+Última verificación:
+
+- Rama: `reconciliar-migraciones-supabase-2026-12`
+- Commits adelante de main: 12
+- Commits detrás de main: 0
+- Último commit verificado antes de esta actualización: `6b0e48378f54d1ca96bce5d628d9a22618846629`
+
+No fusionar con main hasta completar las verificaciones pendientes.
+
+
+## Conclusión general de la reconciliación
+
+Se ha completado una primera fase de recuperación y documentación del historial de migraciones de Night Xity.
+
+Se reincorporaron nueve archivos SQL correspondientes a versiones registradas en Supabase y se documentó, por separado, la funcionalidad de visibilidad de personajes a partir del estado actual de la base de datos.
+
+Sin embargo, la reconciliación técnica todavía no está concluida. Persisten diferencias entre el historial de migraciones de Supabase y los archivos del repositorio GitHub. Tampoco se ha demostrado todavía la equivalencia exacta entre los scripts recuperados y el SQL histórico ejecutado en producción.
+
+**El estado actual es de recuperación documental avanzada, con auditoría técnica pendiente.**
+
+La siguiente fase deberá verificar la correspondencia de cada migración, revisar las diferencias de versiones, auditar permisos y políticas RLS, y comprobar la integridad de los sistemas económicos, de obligaciones, pagos y morosidad.
+
+Hasta completar estas verificaciones, no se deberán ejecutar nuevamente las migraciones recuperadas ni fusionar la rama de reconciliación con `main`.
+
+El objetivo final es contar con un repositorio que represente fielmente el estado de producción y permita continuar desarrollando Night Xity sin perder funcionalidades, datos ni integridad económica.

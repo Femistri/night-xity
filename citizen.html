@@ -3711,16 +3711,14 @@ const renderInventarioDetallado = () => {
         });
         inventarioDetalladoContainer.appendChild(grupo);
     });
-    if (!hayCatalogo) inventarioDetalladoContainer.textContent = "SIN OBJETOS DE CATÁLOGO REGISTRADOS.";
+    if (!hayCatalogo) inventarioDetalladoContainer.replaceChildren();
 
     // El contenedor manual conserva los editores del Arquitecto y agrupa por categoría.
     const manuales = objetosManuales();
-    if (!manuales.length) {
-        listaObjetosManuales.textContent = "SIN OBJETOS MANUALES REGISTRADOS.";
-        return;
-    }
-
     listaObjetosManuales.replaceChildren();
+    if (!manuales.length) {
+        // No hay objetos manuales; el inventario de catálogo permanece visible.
+    }
     categoriasInventarioManuales.forEach(categoriaManual => {
       const objetosCategoria = manuales.filter(objeto => (objeto.categoria || "Varios") === categoriaManual);
       if (!objetosCategoria.length) return;
@@ -3899,6 +3897,39 @@ const renderInventarioDetallado = () => {
         listaObjetosManuales.appendChild(fila);
       });
     });
+
+    // Integra los objetos manuales en el mismo grupo visual que los de catálogo.
+    // Los controles de edición se trasladan intactos; no se modifica ninguna RPC.
+    const encabezadosManuales = [...listaObjetosManuales.querySelectorAll(":scope > h3")];
+    encabezadosManuales.forEach(encabezadoManual => {
+        const categoria = encabezadoManual.textContent.replace(/\s+\(\d+\)$/, "");
+        let grupoCatalogo = [...inventarioDetalladoContainer.children].find(grupo =>
+            grupo.querySelector(":scope > h3")?.textContent.replace(/\s+\(\d+\)$/, "") === categoria
+        );
+        if (!grupoCatalogo) {
+            grupoCatalogo = document.createElement("section");
+            const encabezado = document.createElement("h3");
+            encabezado.textContent = `${categoria} (0)`;
+            grupoCatalogo.appendChild(encabezado);
+            inventarioDetalladoContainer.appendChild(grupoCatalogo);
+        }
+
+        const filasManuales = [];
+        let siguiente = encabezadoManual.nextElementSibling;
+        while (siguiente && siguiente.tagName !== "H3") {
+            filasManuales.push(siguiente);
+            siguiente = siguiente.nextElementSibling;
+        }
+        filasManuales.forEach(fila => grupoCatalogo.appendChild(fila));
+
+        const encabezadoGrupo = grupoCatalogo.querySelector(":scope > h3");
+        const cantidadActual = Number(encabezadoGrupo.textContent.match(/\((\d+)\)$/)?.[1] || 0);
+        encabezadoGrupo.textContent = `${categoria} (${cantidadActual + filasManuales.length})`;
+    });
+    listaObjetosManuales.replaceChildren();
+    if (!inventarioDetalladoContainer.children.length) {
+        inventarioDetalladoContainer.textContent = "SIN OBJETOS REGISTRADOS.";
+    }
 };
 
 formularioObjetoManual.addEventListener("submit", async event => {

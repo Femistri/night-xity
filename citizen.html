@@ -3678,16 +3678,24 @@ const sincronizarObjetoManualLocal = objetoActualizado => {
 };
 
 const renderInventarioDetallado = () => {
-    // Conserva la representación existente del inventario comercial y de catálogo.
-    // Los registros manuales se muestran aparte para no mezclarlos ni duplicarlos.
+    // Los objetos de catálogo y los manuales se organizan por categoría.
+    // Las armas conservan su panel especializado para evitar mostrarlas dos veces.
     const inventarioComercial = inventarioDetallado.filter(
-        objeto => objeto?.origen_registro !== "manual"
+        objeto => objeto?.origen_registro !== "manual" && objeto?.categoria !== "Armas"
     );
-    if (!inventarioComercial.length) {
-        inventarioDetalladoContainer.textContent = "SIN OBJETOS DE CATÁLOGO REGISTRADOS.";
-    } else {
-        inventarioDetalladoContainer.replaceChildren();
-        inventarioComercial.forEach(objeto => {
+    inventarioDetalladoContainer.replaceChildren();
+    const categoriasCatalogo = [...new Set(inventarioComercial.map(objeto => objeto.categoria || "Varios"))];
+    const ordenCategorias = [...categoriasInventarioManuales, ...categoriasCatalogo.filter(categoria => !categoriasInventarioManuales.includes(categoria))];
+    let hayCatalogo = false;
+    ordenCategorias.forEach(categoria => {
+        const objetosCategoria = inventarioComercial.filter(objeto => (objeto.categoria || "Varios") === categoria);
+        if (!objetosCategoria.length) return;
+        hayCatalogo = true;
+        const grupo = document.createElement("section");
+        const encabezado = document.createElement("h3");
+        encabezado.textContent = `${categoria.toUpperCase()} (${objetosCategoria.length})`;
+        grupo.appendChild(encabezado);
+        objetosCategoria.forEach(objeto => {
             const articulo = catalogo.items.find(item => item.id === objeto.catalogo_id);
             const fila = document.createElement("div");
             fila.className = "item";
@@ -3695,11 +3703,17 @@ const renderInventarioDetallado = () => {
             nombre.textContent = objeto.nombre || "OBJETO SIN NOMBRE";
             const descripcion = document.createElement("small");
             descripcion.textContent = articulo?.descripcion || "SIN DESCRIPCIÓN";
-            fila.append(nombre, document.createElement("br"), descripcion);
-            inventarioDetalladoContainer.appendChild(fila);
+            const estado = document.createElement("div");
+            estado.className = "item-info";
+            estado.textContent = `ESTADO: ${objeto.estado || "REGISTRADO"}`;
+            fila.append(nombre, document.createElement("br"), descripcion, estado);
+            grupo.appendChild(fila);
         });
-    }
+        inventarioDetalladoContainer.appendChild(grupo);
+    });
+    if (!hayCatalogo) inventarioDetalladoContainer.textContent = "SIN OBJETOS DE CATÁLOGO REGISTRADOS.";
 
+    // El contenedor manual conserva los editores del Arquitecto y agrupa por categoría.
     const manuales = objetosManuales();
     if (!manuales.length) {
         listaObjetosManuales.textContent = "SIN OBJETOS MANUALES REGISTRADOS.";

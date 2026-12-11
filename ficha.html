@@ -612,24 +612,22 @@
     }
     function inventoryMarkup(items){
       const allItems=Array.isArray(items)?items:[];
-      // Los registros manuales tienen un formato propio: no deben caer en VARIOS
-      // ni mezclarse con los artículos provenientes del catálogo.
-      const manualItems=allItems.filter(item=>item?.origen_registro==="manual");
-      const catalogItems=allItems.filter(item=>item?.origen_registro!=="manual"&&item.categoria!=="Armas");
+      const visibleItems=allItems.filter(item=>item?.categoria!=="Armas");
       const buckets=new Map();
-      catalogItems.forEach(item=>{const category=item.categoria||"Varios";if(!buckets.has(category))buckets.set(category,[]);buckets.get(category).push(item);});
-      const preferred=["Armas","Implantes","Programas","Accesorios","Blindajes","Terminales","MediCare","Drogas","Vehiculos","Varios","Cotidiano"];
+      visibleItems.forEach(item=>{const category=item.categoria||"Varios";if(!buckets.has(category))buckets.set(category,[]);buckets.get(category).push(item);});
+      const preferred=["Implantes","Programas","Accesorios","Blindajes","Terminales","MediCare","Drogas","Vehiculos","Varios","Cotidiano"];
       const categories=[...preferred.filter(name=>buckets.has(name)),...Array.from(buckets.keys()).filter(name=>!preferred.includes(name))];
-      const catalogMarkup=categories.map(category=>`<div><details open><summary>${safe(category.toUpperCase())} (${buckets.get(category).length})</summary><div class="list" style="margin-top:10px">${buckets.get(category).map(item=>{const product=itemCatalog(item);return `<article class="entry"><div class="entry-title">${safe(item.nombre||product.nombre||"Objeto")}</div><div class="entry-meta">${safe(item.estado||"REGISTRADO")}</div>${product.descripcion?`<div class="entry-desc">${safe(product.descripcion)}</div>`:""}</article>`;}).join("")}</div></details></div>`).join("");
-      const manualMarkup=manualItems.length?`<div><details open><summary>OBJETOS MANUALES (${manualItems.length})</summary><div class="list" style="margin-top:10px">${manualItems.map(item=>{
+      if(!categories.length)return `<div class="empty">SIN OBJETOS REGISTRADOS</div>`;
+      return categories.map(category=>`<div><details open><summary>${safe(category.toUpperCase())} (${buckets.get(category).length})</summary><div class="list" style="margin-top:10px">${buckets.get(category).map(item=>{
+        const product=itemCatalog(item);
+        const isManual=item?.origen_registro==="manual";
+        if(!isManual)return `<article class="entry"><div class="entry-title">${safe(item.nombre||product.nombre||"Objeto")}</div><div class="entry-meta">${safe(item.estado||"REGISTRADO")}</div>${product.descripcion?`<div class="entry-desc">${safe(product.descripcion)}</div>`:""}</article>`;
         const value=Number(item.valor_corpos);
         const formattedValue=Number.isFinite(value)?value.toLocaleString("es-MX",{maximumFractionDigits:2}):"0";
         const date=item.creado_en?new Date(item.creado_en):null;
         const formattedDate=date&&!Number.isNaN(date.getTime())?date.toLocaleString("es-MX",{timeZone:"America/Cancun",dateStyle:"medium",timeStyle:"short"}):"FECHA NO DISPONIBLE";
         return `<article class="entry"><div class="entry-title">${safe(item.nombre||"OBJETO SIN NOMBRE")}</div><div class="entry-meta">PROCEDENCIA: ${safe(item.procedencia||"SIN REGISTRO")} · VALOR: ${formattedValue} CORPOS · ESTADO: ${safe(item.estado||"SIN ESTADO")} · REGISTRO: ${safe(formattedDate)}</div></article>`;
-      }).join("")}</div></details></div>`:"";
-      if(!catalogMarkup&&!manualMarkup)return `<div class="empty">SIN OBJETOS REGISTRADOS</div>`;
-      return catalogMarkup+manualMarkup;
+      }).join("")}</div></details></div>`).join("");
     }
     async function renderIncomeReadOnly(characterId){
       const salaries=$("sheet-active-salaries"),history=$("sheet-income-history");

@@ -1202,10 +1202,25 @@
         <summary>INVENTARIO // FICHAS INDIVIDUALES</summary>
         <div class="item" id="manual-object-entry-panel">
             <h3>REGISTRO MANUAL DE OBJETOS</h3>
-            <p>Registra objetos que no provienen de compras de catálogo. El valor es informativo y no modifica tu saldo CORPOS.</p>
+            <p>Registra objetos que no provienen de compras de catálogo. Si la procedencia es COMPRADO, el valor se descontará de tu saldo CORPOS. Las demás procedencias no generan movimientos económicos.</p>
             <form id="manual-object-form">
                 <label for="manual-object-name">OBJETO</label>
                 <input id="manual-object-name" class="value" type="text" maxlength="75" required placeholder="Nombre del objeto">
+                <label for="manual-object-category">CATEGORÍA</label>
+                <select id="manual-object-category" class="value" required>
+                    <option value="">ELIGE CATEGORÍA</option>
+                    <option value="Implantes">IMPLANTES</option>
+                    <option value="Programas">PROGRAMAS</option>
+                    <option value="Armas">ARMAS</option>
+                    <option value="Accesorios">ACCESORIOS</option>
+                    <option value="Blindajes">BLINDAJES</option>
+                    <option value="Terminales">TERMINALES</option>
+                    <option value="MediCare">MEDICARE</option>
+                    <option value="Drogas">DROGAS</option>
+                    <option value="Vehiculos">VEHÍCULOS</option>
+                    <option value="Varios">VARIOS</option>
+                    <option value="Cotidiano">COTIDIANO</option>
+                </select>
                 <label for="manual-object-origin">PROCEDENCIA</label>
                 <select id="manual-object-origin" class="value" required>
                     <option value="">ELIGE PROCEDENCIA</option>
@@ -3609,7 +3624,11 @@ const inventarioDetalladoContainer =
 const listaObjetosManuales = document.getElementById("manual-object-list");
 const formularioObjetoManual = document.getElementById("manual-object-form");
 const mensajeObjetoManual = document.getElementById("manual-object-form-message");
-const categoriasObjetosManuales = [
+const categoriasInventarioManuales = [
+    "Implantes", "Programas", "Armas", "Accesorios", "Blindajes",
+    "Terminales", "MediCare", "Drogas", "Vehiculos", "Varios", "Cotidiano"
+];
+const procedenciasObjetosManuales = [
     "Extraído", "Comprado", "Encontrado", "Robado", "Truequeado", "Hecho", "Recibido"
 ];
 const estadosObjetosManuales = [
@@ -3688,7 +3707,13 @@ const renderInventarioDetallado = () => {
     }
 
     listaObjetosManuales.replaceChildren();
-    manuales.forEach(objeto => {
+    categoriasInventarioManuales.forEach(categoriaManual => {
+      const objetosCategoria = manuales.filter(objeto => (objeto.categoria || "Varios") === categoriaManual);
+      if (!objetosCategoria.length) return;
+      const encabezadoCategoria = document.createElement("h3");
+      encabezadoCategoria.textContent = `${categoriaManual.toUpperCase()} (${objetosCategoria.length})`;
+      listaObjetosManuales.appendChild(encabezadoCategoria);
+      objetosCategoria.forEach(objeto => {
         const fila = document.createElement("div");
         fila.className = "item";
 
@@ -3701,7 +3726,7 @@ const renderInventarioDetallado = () => {
         const fecha = objeto.creado_en
             ? new Date(objeto.creado_en).toLocaleString("es-MX", { timeZone: "America/Cancun" })
             : "FECHA NO DISPONIBLE";
-        info.textContent = `PROCEDENCIA: ${objeto.procedencia || "SIN REGISTRO"} · VALOR: ${Number(objeto.valor_corpos || 0).toLocaleString("es-MX")} CORPOS · ESTADO: ${objeto.estado || "SIN ESTADO"} · REGISTRO: ${fecha}`;
+        info.textContent = `CATEGORÍA: ${objeto.categoria || "SIN CATEGORÍA"} · PROCEDENCIA: ${objeto.procedencia || "SIN REGISTRO"} · VALOR: ${Number(objeto.valor_corpos || 0).toLocaleString("es-MX")} CORPOS · ESTADO: ${objeto.estado || "SIN ESTADO"} · REGISTRO: ${fecha}`;
         fila.appendChild(info);
 
         if (esDM) {
@@ -3715,8 +3740,14 @@ const renderInventarioDetallado = () => {
 
             const procedencia = document.createElement("select");
             procedencia.className = "value";
-            categoriasObjetosManuales.forEach(valor => procedencia.add(new Option(valor.toUpperCase(), valor)));
+            procedenciasObjetosManuales.forEach(valor => procedencia.add(new Option(valor.toUpperCase(), valor)));
             procedencia.value = objeto.procedencia || "";
+
+            const categoria = document.createElement("select");
+            categoria.className = "value";
+            categoria.setAttribute("aria-label", "Cambiar categoría del objeto");
+            categoriasInventarioManuales.forEach(valor => categoria.add(new Option(valor.toUpperCase(), valor)));
+            categoria.value = objeto.categoria || "Varios";
 
             const valor = document.createElement("input");
             valor.className = "value";
@@ -3815,10 +3846,44 @@ const renderInventarioDetallado = () => {
                 mensajeObjetoManual.textContent = "ESTADO ACTUALIZADO.";
                 renderInventarioDetallado();
             });
-            editor.append(nombre, procedencia, valor, guardar, estado, cambiarEstado);
+            const cambiarCategoria = document.createElement("button");
+            cambiarCategoria.type = "button";
+            cambiarCategoria.textContent = "CAMBIAR CATEGORÍA";
+            cambiarCategoria.addEventListener("click", async () => {
+                if (!categoriasInventarioManuales.includes(categoria.value)) {
+                    mensajeObjetoManual.textContent = "ELIGE UNA CATEGORÍA VÁLIDA.";
+                    return;
+                }
+                cambiarCategoria.disabled = true;
+                mensajeObjetoManual.textContent = "ACTUALIZANDO CATEGORÍA...";
+                const { data, error } = await supabaseClient.rpc("gestionar_objetos_manuales", {
+                    p_accion: "cambiar_categoria",
+                    p_personaje_id: personajeActivo.id,
+                    p_id_instancia: objeto.id_instancia,
+                    p_nombre: null,
+                    p_procedencia: null,
+                    p_valor_corpos: null,
+                    p_estado: null,
+                    p_categoria: categoria.value
+                });
+                if (error || !data?.exito) {
+                    mensajeObjetoManual.textContent = "NO SE PUDO CAMBIAR LA CATEGORÍA: " + (error?.message || "Supabase no confirmó la operación.");
+                    cambiarCategoria.disabled = false;
+                    return;
+                }
+                if (!sincronizarObjetoManualLocal(data.objeto)) {
+                    mensajeObjetoManual.textContent = "LA CATEGORÍA SE GUARDÓ, PERO NO SE PUDO ACTUALIZAR LA VISTA. RECARGA EL PERFIL.";
+                    cambiarCategoria.disabled = false;
+                    return;
+                }
+                mensajeObjetoManual.textContent = "CATEGORÍA ACTUALIZADA. SIN MOVIMIENTO ECONÓMICO.";
+                renderInventarioDetallado();
+            });
+            editor.append(nombre, procedencia, valor, guardar, categoria, cambiarCategoria, estado, cambiarEstado);
             fila.appendChild(editor);
         }
         listaObjetosManuales.appendChild(fila);
+      });
     });
 };
 
@@ -3826,11 +3891,12 @@ formularioObjetoManual.addEventListener("submit", async event => {
     event.preventDefault();
     const nombre = document.getElementById("manual-object-name").value.trim();
     const procedencia = document.getElementById("manual-object-origin").value;
+    const categoria = document.getElementById("manual-object-category").value;
     const valor = Number(document.getElementById("manual-object-value").value);
     const boton = document.getElementById("manual-object-add");
 
-    if (!nombre || nombre.length > 75 || !categoriasObjetosManuales.includes(procedencia) || !Number.isFinite(valor) || valor < 0) {
-        mensajeObjetoManual.textContent = "Revisa nombre, procedencia y valor CORPOS.";
+    if (!nombre || nombre.length > 75 || !procedenciasObjetosManuales.includes(procedencia) || !categoriasInventarioManuales.includes(categoria) || !Number.isFinite(valor) || valor < 0) {
+        mensajeObjetoManual.textContent = "Revisa nombre, categoría, procedencia y valor CORPOS.";
         return;
     }
 
@@ -3843,7 +3909,8 @@ formularioObjetoManual.addEventListener("submit", async event => {
         p_nombre: nombre,
         p_procedencia: procedencia,
         p_valor_corpos: valor,
-        p_estado: null
+        p_estado: null,
+        p_categoria: categoria
     });
 
     if (error || !data?.exito) {
@@ -3857,9 +3924,13 @@ formularioObjetoManual.addEventListener("submit", async event => {
     personajeActivo.ficha = { ...(personajeActivo.ficha || {}), inventario_detallado: [...inventarioDetallado] };
     formularioObjetoManual.reset();
     document.getElementById("manual-object-value").value = "0";
-    mensajeObjetoManual.textContent = "OBJETO REGISTRADO. NO SE MODIFICÓ TU SALDO CORPOS.";
-    boton.disabled = false;
-    renderInventarioDetallado();
+    mensajeObjetoManual.textContent = procedencia === "Comprado"
+        ? `OBJETO REGISTRADO. SE DESCONTARON ${valor.toLocaleString("es-MX")} CORPOS. ACTUALIZANDO SALDO E HISTORIAL...`
+        : "OBJETO REGISTRADO. ESTA PROCEDENCIA NO GENERA MOVIMIENTOS ECONÓMICOS. ACTUALIZANDO INVENTARIO...";
+    boton.disabled = true;
+    // La RPC persiste inventario e historial, pero no devuelve saldo calculado.
+    // Recargar permite mostrar saldo e historial desde la ficha recién guardada.
+    location.reload();
 });
 
 renderInventarioDetallado();

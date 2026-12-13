@@ -10,13 +10,15 @@
     body{margin:0;background:radial-gradient(ellipse at 50% 0,#152322 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.45 Arial,Helvetica,sans-serif}
     a{color:var(--acid);text-decoration:none;border-bottom:1px solid currentColor}
     .wrap{max-width:1200px;margin:auto;padding:22px}
-    header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:14px 0 20px;border-bottom:1px solid var(--line)}
+    header{display:block;padding:14px 0 20px;border-bottom:1px solid var(--line)}
+    .header-title{display:block;min-width:0}
+    .top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+    .top-actions select{min-width:190px;max-width:100%}
     .kicker,.label,.eyebrow{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
     h1{font-size:clamp(26px,5vw,46px);letter-spacing:4px;margin:8px 0 0;text-transform:uppercase}
     h2{font-size:14px;letter-spacing:2.5px;text-transform:uppercase;margin:0 0 15px}
     h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;margin:0 0 9px}
     .top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .page-links{display:grid;gap:5px;justify-items:start}
     .link-button{padding:0;border:0;border-bottom:1px solid currentColor;background:none;color:var(--acid);font:inherit;font-size:13px;cursor:pointer;text-align:left}
     select{background:#e9efec;color:#111;border:0;padding:9px 11px;min-width:190px;font:inherit}
     .notice{padding:13px 15px;border:1px solid var(--line);margin:18px 0;color:var(--muted)}
@@ -134,7 +136,7 @@
     .error{border-color:#8d3834;color:#ffd2cf}
     footer{padding:25px 0;color:var(--muted);font-size:10px;letter-spacing:2px;text-align:center}
     @media(max-width:820px){.sheet{grid-template-columns:1fr}.identity{grid-row:auto}.wide{grid-column:auto}}
-    @media(max-width:520px){.wrap{padding:14px}.sheet{grid-template-columns:minmax(0,1fr)}.columns{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:15px}header{align-items:flex-start;flex-direction:column}.top-actions{width:100%}.top-actions select{flex:1}.derived-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:520px){.wrap{padding:14px}.sheet{grid-template-columns:minmax(0,1fr)}.columns{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:15px}header{display:block}.top-actions{width:100%}.top-actions select{flex:1}.derived-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:520px){
       .wrap, .sheet, .panel, .attribute-grid, .attribute, .derived-grid, .skill-grid, .skill-slot, .facts, .fact {min-width:0;max-width:100%;}
       .attribute-grid{grid-template-columns:minmax(0,1fr);}
@@ -243,8 +245,14 @@ header nav button:disabled {
 <body>
   <div class="wrap">
     <header>
-      <div><div class="kicker">Night Xity // registro ciudadano // 2066</div><h1>FICHA DE PERSONAJE</h1></div>
-      <div class="top-actions"><label class="eyebrow" for="character-picker">Consultar personaje</label><select id="character-picker" aria-label="Consultar personaje" disabled><option>CARGANDO...</option></select><nav class="page-links" aria-label="Navegación"><a href="index.html">Volver a portada</a><a href="citizen.html">Volver a Citizen</a><a href="tienda.html">Ir a Tienda DunoXuXa</a><a href="ficha.html" aria-current="page">Ficha de personaje</a><button id="sign-out-button" type="button" class="link-button">Cerrar sesión</button></nav></div>
+      <div class="header-title"><div class="kicker">Night Xity // registro ciudadano // 2066</div><h1>FICHA DE PERSONAJE</h1></div>
+      <nav class="page-nav" aria-label="Navegación principal">
+        <a href="tienda.html">TIENDA</a>
+        <a href="citizen.html">CITIZEN</a>
+        <a href="ficha.html" aria-current="page">FICHA</a>
+        <button id="sign-out-button" type="button" class="link-button">CERRAR SESIÓN</button>
+      </nav>
+      <div class="top-actions"><label class="eyebrow" for="character-picker">Consultar personaje</label><select id="character-picker" aria-label="Consultar personaje" disabled><option>CARGANDO...</option></select></div>
     </header>
     <div id="status" class="notice" role="status" aria-live="polite">Conectando con Citizen Net…</div>
     <main id="sheet" class="sheet" hidden>

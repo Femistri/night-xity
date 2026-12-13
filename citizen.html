@@ -828,80 +828,76 @@
         <button id="citizen-logout" type="button">CERRAR SESIÓN</button>
     </nav>
 
-    <section class="panel" id="citizen-income-panel">
-        <h2>INGRESOS // REGISTRO DE PAGOS</h2>
-        <p class="item-info">Consulta de pagos por trabajo, pagos puntuales y salarios periódicos. Esta sección es exclusivamente informativa.</p>
-        <h3>SALARIOS ACTIVOS</h3><div id="citizen-active-salaries">CARGANDO...</div>
-        <h3>PAGOS RECIBIDOS</h3><div id="citizen-income-history">CARGANDO...</div>
-    </section>
-
     <!-- =========================
          ECONOMÍA
          ========================= -->
 
-    <section class="panel">
+    <section class="panel" id="citizen-economic-panel">
+        <h2>ECONOMÍA</h2>
 
-             <h2>ECONOMÍA</h2>
+        <div class="label">SALDO DISPONIBLE</div>
+        <div class="balance" id="citizen-balance">0 CORPOS</div>
 
-        <div class="label">
-            SALDO DISPONIBLE
-        </div>
+        <details id="citizen-history-panel">
+            <summary>HISTORIAL ECONÓMICO</summary>
 
-        <div class="balance" id="citizen-balance">
-            0 CORPOS
-        </div>
+            <details id="citizen-expenses-panel">
+                <summary>EGRESOS</summary>
 
-        
-<details>
-    <summary>VER HISTORIAL ECONÓMICO</summary>
+                <details id="citizen-purchases-panel">
+                    <summary>COMPRAS Y MOVIMIENTOS REGISTRADOS</summary>
+                    <div id="citizen-economic-history">
+                        SIN MOVIMIENTOS REGISTRADOS
+                    </div>
+                </details>
 
-    <div id="citizen-economic-history">
-        SIN MOVIMIENTOS REGISTRADOS
-    </div>
-</details>
+                <details id="citizen-living-costs-panel">
+                    <summary>COSTOS DE VIDA</summary>
+                    <div id="citizen-economy"></div>
+                </details>
 
-               <details>
+                <details id="citizen-housing-section">
+                    <summary id="citizen-housing-summary">VIVIENDA Y SOLICITUDES</summary>
+                    <div id="citizen-housing-status">CARGANDO...</div>
 
-           <summary>VER COSTOS DE VIDA</summary>
+                    <details id="dm-housing-panel" hidden>
+                        <summary>SOLICITUDES DE VIVIENDA // ARQUITECTO</summary>
+                        <div id="dm-housing-requests">CARGANDO...</div>
+                    </details>
+                </details>
 
-            <div id="citizen-economy">
-            </div>
+                <details id="citizen-obligations-section">
+                    <summary>OBLIGACIONES, MORA Y PAGOS</summary>
+                    <div id="citizen-obligations-status" class="item-info">CARGANDO OBLIGACIONES...</div>
+                    <div id="citizen-obligations-list"></div>
+                    <div id="citizen-obligation-payment-request" hidden>
+                        <h3>SOLICITAR PAGO DE UNA OBLIGACIÓN</h3>
+                        <label for="citizen-obligation-select">OBLIGACIÓN</label>
+                        <select id="citizen-obligation-select" class="value"></select>
+                        <label for="citizen-obligation-amount">IMPORTE EN CORPOS</label>
+                        <input id="citizen-obligation-amount" type="number" min="0.01" step="0.01" required placeholder="IMPORTE A PAGAR">
+                        <button id="citizen-obligation-request-button" type="button">ENVIAR SOLICITUD DE PAGO</button>
+                    </div>
+                    <div id="dm-obligation-tools" hidden>
+                        <h3>REVISIÓN DE SOLICITUDES // DM</h3>
+                        <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
+                        <h3>REGISTRAR PAGO DIRECTO // DM</h3>
+                        <label for="dm-obligation-select">OBLIGACIÓN</label>
+                        <select id="dm-obligation-select" class="value"></select>
+                        <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
+                        <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
+                        <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
+                    </div>
+                    <div id="citizen-obligation-message" class="item-info" role="status" aria-live="polite"></div>
+                </details>
+            </details>
 
-        </details>
-
-        <details id="citizen-housing-section">
-    <summary id="citizen-housing-summary">VIVIENDA Y SOLICITUDES</summary>
-    <div id="citizen-housing-status">CARGANDO...</div>
-
-    <details id="dm-housing-panel" hidden>
-        <summary>SOLICITUDES DE VIVIENDA // ARQUITECTO</summary>
-        <div id="dm-housing-requests">CARGANDO...</div>
-    </details>
-</details>
-
-        <details id="citizen-obligations-section">
-            <summary>OBLIGACIONES, MORA Y PAGOS</summary>
-            <div id="citizen-obligations-status" class="item-info">CARGANDO OBLIGACIONES...</div>
-            <div id="citizen-obligations-list"></div>
-            <div id="citizen-obligation-payment-request" hidden>
-                <h3>SOLICITAR PAGO DE UNA OBLIGACIÓN</h3>
-                <label for="citizen-obligation-select">OBLIGACIÓN</label>
-                <select id="citizen-obligation-select" class="value"></select>
-                <label for="citizen-obligation-amount">IMPORTE EN CORPOS</label>
-                <input id="citizen-obligation-amount" type="number" min="0.01" step="0.01" required placeholder="IMPORTE A PAGAR">
-                <button id="citizen-obligation-request-button" type="button">ENVIAR SOLICITUD DE PAGO</button>
-            </div>
-            <div id="dm-obligation-tools" hidden>
-                <h3>REVISIÓN DE SOLICITUDES // DM</h3>
-                <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
-                <h3>REGISTRAR PAGO DIRECTO // DM</h3>
-                <label for="dm-obligation-select">OBLIGACIÓN</label>
-                <select id="dm-obligation-select" class="value"></select>
-                <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
-                <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
-                <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
-            </div>
-            <div id="citizen-obligation-message" class="item-info" role="status" aria-live="polite"></div>
+            <details class="income-panel" id="citizen-income-panel">
+                <summary>INGRESOS</summary>
+                <p class="item-info">Consulta de pagos por trabajo, pagos puntuales y salarios periódicos. Esta sección es exclusivamente informativa.</p>
+                <h3>SALARIOS ACTIVOS</h3><div id="citizen-active-salaries">CARGANDO...</div>
+                <h3>PAGOS RECIBIDOS</h3><div id="citizen-income-history">CARGANDO...</div>
+            </details>
         </details>
     </section>
 

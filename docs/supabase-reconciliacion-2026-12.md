@@ -1,44 +1,53 @@
 # Night Xity — Reconciliación de migraciones Supabase / GitHub
 
-**Fecha de actualización:** 9 de diciembre de 2026  
+**Fecha de actualización:** 13 de diciembre de 2026  
 **Repositorio:** `Femistri/night-xity`  
 **Rama de trabajo:** `reconciliar-migraciones-supabase-2026-12`  
-**Proyecto Supabase:** `mxolzgerwrzeqcfmsxaa`
+**Proyecto Supabase:** `mxolzgerwrzeqcfmsxaa`  
+**Último commit observado:** `57b0b0797774159e5c4fabddc5a13ab0c4a0cab1`
+
+---
 
 ## 1. Objetivo
 
-Conciliar el historial de migraciones registrado en Supabase con los archivos SQL disponibles en el repositorio GitHub, recuperar el código histórico cuando exista una fuente verificable y documentar las diferencias sin alterar el estado actual de producción.
+Conciliar el historial de migraciones registrado en Supabase con los archivos SQL disponibles en GitHub, recuperar código histórico cuando exista una fuente verificable y documentar las diferencias sin alterar producción.
 
-El objetivo es conservar la correspondencia entre el repositorio y la base de datos, evitando duplicar migraciones, perder funcionalidades o comprometer la integridad de los sistemas de personajes, inventario, economía y obligaciones.
+Este documento distingue entre:
+- Migraciones registradas en Supabase.
+- Archivos SQL presentes en GitHub.
+- Definiciones y funcionalidades observadas en el estado vivo de PostgreSQL.
+- Reconstrucciones o snapshots que no deben confundirse con scripts históricos originales.
+
+La existencia actual de una función o columna no demuestra por sí sola qué migración la creó ni cuándo se ejecutó.
 
 ## 2. Alcance y seguridad
 
-La revisión se realizó en modo de lectura.
+La revisión se realizó mediante consultas de lectura.
 
-- No se ejecutaron migraciones.
-- No se modificó el esquema de producción.
-- No se alteraron datos de personajes, economía u obligaciones.
-- No se modificó la rama `main`.
+- No se ejecutaron migraciones durante esta revisión.
+- No se modificó el esquema ni los datos de producción.
+- No se modificó `main`.
 - No se fusionó la rama de reconciliación.
-- Las consultas a Supabase se limitaron a revisar el historial, las estructuras, las políticas y las definiciones actuales de funciones.
+- No se deben tratar las definiciones actuales de PostgreSQL como prueba del SQL histórico original.
 
-La rama de reconciliación se encuentra creada y contiene los cambios documentales y de recuperación realizados hasta el último commit verificado.
+## 3. Inventario y resultado general
 
-## 3. Inventario actual
+La última comparación identificó:
 
-Última revisión del 9 de diciembre de 2026:
+- **28 versiones** registradas en `schema_migrations` de Supabase.
+- **32 archivos SQL** en `supabase/migrations/`.
+- **25 coincidencias exactas por versión** entre el historial y los archivos del repositorio.
+- **7 archivos SQL sin una versión exacta correspondiente** en el historial consultado.
+- **3 registros de Supabase sin archivo homónimo** en la rama: dos corresponden a archivos disponibles con otro prefijo de versión y uno no tiene un SQL original localizado.
+- Dos pares presentan el mismo tema funcional, pero distinto prefijo de versión.
 
-- Supabase registra **27 versiones** en `schema_migrations`.
-- GitHub contiene **32 archivos SQL** en `supabase/migrations/`.
-- Se identificaron correspondencias entre el historial de Supabase y los archivos del repositorio.
-- Se detectaron archivos cuyo contenido coincide exactamente, archivos con diferencias únicamente de comentarios o espacios en blanco y archivos cuyos prefijos de versión no coinciden.
-- También se identificaron cinco archivos sin una correspondencia directa en el historial consultado de Supabase.
+Estas cifras sustituyen los datos de la versión documental del 9 de diciembre (27 migraciones, 24 coincidencias y cinco archivos sin correspondencia). No deben mezclarse ambos cortes de auditoría.
 
-La existencia de una función o columna en la base de datos actual no demuestra por sí misma qué migración la creó ni cuándo se ejecutó. Por eso, la revisión distingue entre historial comprobado y funcionalidad presente en el estado vivo de la base de datos.
+La coincidencia por versión no equivale necesariamente a identidad byte por byte del SQL ejecutado en producción.
 
 ## 4. Migraciones registradas en Supabase
 
-La consulta de solo lectura identificó 27 versiones registradas:
+La consulta de solo lectura identificó las siguientes 28 versiones:
 
 | Versión | Nombre |
 |---|---|
@@ -69,106 +78,101 @@ La consulta de solo lectura identificó 27 versiones registradas:
 | 20261204033208 | ajustar_reactivacion_sin_nueva_cuota_y_con_pagos_parciales |
 | 20261204042320 | eventos_crear_obligacion_21_dias |
 | 20261204042342 | procesar_mora_eventos_ciclo_21_dias |
+| 20261210195601 | gestionar_objetos_manuales_economia_y_categoria |
 
-## 5. Resultado de la comparación de archivos SQL
+Supabase registra versión y nombre, pero `schema_migrations` no conserva necesariamente el SQL original íntegro.
 
-La comparación del contenido de los archivos de GitHub con las migraciones registradas en Supabase arrojó los siguientes resultados:
+## 5. Comparación entre archivos e historial
 
-- **24 coincidencias exactas** entre contenido SQL y migraciones registradas.
-- **3 archivos con diferencias únicamente de comentarios o espacios en blanco.** Las sentencias SQL comparadas coinciden.
-- **2 diferencias en prefijos de versión:** el contenido corresponde funcionalmente, pero el nombre del archivo en GitHub utiliza un prefijo distinto al registrado en Supabase.
-- **5 archivos sin una correspondencia directa de versión en el historial consultado.**
+### 5.1. Diferencias de prefijo
 
-Las diferencias de prefijo identificadas son:
-
-| Versión registrada en Supabase | Archivo en GitHub |
+| Versión registrada en Supabase | Archivo disponible en GitHub |
 |---|---|
 | `20261122190449` | `20261122184018_night_xity_dm_catalog_purchases.sql` |
 | `20261122200905` | `20261122193000_night_xity_citizen_identity_autosave.sql` |
 
-Los tres archivos con diferencias de comentarios o espacios en blanco son:
+No renombrar estos archivos automáticamente. La relación debe conservarse documentada hasta que exista evidencia histórica suficiente.
 
-- `20261114033434_night_xity_player_created_characters.sql`
-- `20261122181120_night_xity_group_living_cost_activation.sql`
-- `20261122181948_night_xity_private_character_portraits.sql`
-
-Estas diferencias no deben resolverse renombrando archivos automáticamente. Es necesario conservar la identificación de la versión registrada y documentar qué archivo representa su contenido.
-
-## 6. Archivos sin correspondencia directa en el historial de Supabase
-
-Se identificaron cinco archivos sin una versión equivalente localizada directamente en `schema_migrations`:
+### 5.2. Siete archivos sin versión exacta
 
 1. `20261104120000_add_inventory_detail_to_purchase.sql`
 2. `20261105215839_add_living_cost_housing.sql`
-3. `20261122200000_night_xity_dm_character_management.sql`
-4. `20261122210000_night_xity_player_group_living_cost_activation.sql`
-5. `20261204030000_night_xity_character_visibility.sql`
+3. `20261122184018_night_xity_dm_catalog_purchases.sql`
+4. `20261122193000_night_xity_citizen_identity_autosave.sql`
+5. `20261122200000_night_xity_dm_character_management.sql`
+6. `20261122210000_night_xity_player_group_living_cost_activation.sql`
+7. `20261204030000_night_xity_character_visibility.sql`
 
-La revisión de las definiciones actuales de PostgreSQL permitió identificar lo siguiente:
+Los archivos 3 y 4 corresponden a las diferencias de prefijo de la sección anterior. Los demás tampoco deben ejecutarse como migraciones pendientes por el solo hecho de no tener una versión exacta en `schema_migrations`.
+
+## 6. Estado vivo de funcionalidades relacionadas
+
+Estos hallazgos describen el estado vivo observado en PostgreSQL; no prueban cuál fue el SQL histórico original.
 
 ### 6.1. Detalle de inventario en compras
 
-Archivo: `20261104120000_add_inventory_detail_to_purchase.sql`
+Archivo: `20261104120000_add_inventory_detail_to_purchase.sql`.
 
-La lógica de compras y manejo de existencias está presente en la base de datos actual, pero fue evolucionada por migraciones posteriores.
+La funcionalidad de compras y manejo de existencias está presente y evolucionó. Se identificó la migración registrada `20261109162100_integrar_existencias_productos` y la función actual `realizar_compra_multiple(uuid,text[])`.
 
-La migración `20261109162100_integrar_existencias_productos` aparece registrada en Supabase. La función actual `realizar_compra_multiple(uuid,text[])` incluye manejo de existencias y detalles de inventario, además de validaciones posteriores.
-
-**Conclusión:** la funcionalidad está presente y evolucionada. El archivo anterior no debe presentarse como prueba de la definición histórica actualmente ejecutada.
+**Dictamen:** funcionalidad presente y evolucionada. No ejecutar el archivo anterior como pendiente ni asumir que representa la definición histórica vigente.
 
 ### 6.2. Gastos de vivienda
 
-Archivo: `20261105215839_add_living_cost_housing.sql`
+Archivo: `20261105215839_add_living_cost_housing.sql`.
 
-La funcionalidad de vivienda está presente en Supabase, pero evolucionó con las modificaciones posteriores del sistema de cobros.
+Se identificaron `proximo_cobro_vivienda(timestamptz)`, `activar_vivienda_predeterminada`, `solicitar_cambio_vivienda`, `resolver_solicitud_vivienda` y `procesar_cobros_vivienda()`, que funciona como envoltura de `procesar_cobros_periodicos()`.
 
-Se identificó:
+El ciclo vigente de vivienda identificado es de 42 días y el cálculo utiliza la zona horaria `America/Cancun`.
 
-- `proximo_cobro_vivienda(timestamptz)`, que calcula el siguiente cobro considerando un ciclo de 42 días y la zona horaria `America/Cancun`.
-- `procesar_cobros_vivienda()`, que actualmente funciona como envoltura de `procesar_cobros_periodicos()`.
-
-**Conclusión:** la funcionalidad está presente en el estado actual, pero la definición original del archivo fue superada por cambios posteriores. No puede afirmarse que el archivo sea idéntico al SQL histórico ejecutado.
+**Dictamen:** funcionalidad presente y evolucionada. No afirmar que el archivo candidato sea el SQL histórico exacto ni ejecutarlo como migración pendiente.
 
 ### 6.3. Administración de personajes por el DM
 
-Archivo: `20261122200000_night_xity_dm_character_management.sql`
+Archivo: `20261122200000_night_xity_dm_character_management.sql`.
 
-Se identificaron en el esquema actual:
+Se identificaron `personajes.es_pnj` (predeterminado `false`), `personajes.archivado_en` (`timestamptz`) y funciones de administración, listado y gestión de personajes que incorporan controles posteriores de visibilidad.
 
-- `personajes.es_pnj`, con valor predeterminado `false`.
-- `personajes.archivado_en`, de tipo `timestamptz`.
-- Funciones para administración de personajes por parte del DM.
-- Funciones de listado y gestión que incorporan controles posteriores de visibilidad.
-
-**Conclusión:** la funcionalidad de administración está presente y evolucionada. La existencia actual de sus componentes no demuestra por sí sola que este archivo sea el script histórico exacto que los creó.
+**Dictamen:** funcionalidad presente y evolucionada. La existencia actual de sus componentes no demuestra que este archivo sea el script histórico exacto que los creó.
 
 ### 6.4. Activación de gastos de vida por grupo
 
-Archivo: `20261122210000_night_xity_player_group_living_cost_activation.sql`
+Archivo: `20261122210000_night_xity_player_group_living_cost_activation.sql`.
 
-La función `activar_costos_vida_grupo(uuid,text[],text)` existe en la base de datos actual. Su definición coincide con el contenido del archivo revisado.
+La función `activar_costos_vida_grupo(uuid,text[],text)` existe en la base actual y su definición fue revisada frente al archivo disponible.
 
-**Conclusión:** existe correspondencia funcional y de definición actual. Sin embargo, no se localizó una versión directa equivalente en el historial consultado de migraciones.
+**Dictamen:** existe correspondencia funcional y de definición observada, pero no se localizó una versión directa equivalente en el historial. No ejecutar sin revisar dependencias y autorizar expresamente el cambio.
 
 ### 6.5. Visibilidad de personajes
 
-Archivo: `20261204030000_night_xity_character_visibility.sql`
+Archivo: `20261204030000_night_xity_character_visibility.sql`.
 
-Se identificaron en el esquema actual:
-
-- `visible_para_jugadores`, de tipo boolean, `NOT NULL` y con valor predeterminado `true`.
+Se identificaron:
+- `personajes.visible_para_jugadores`, boolean, `NOT NULL`, predeterminado `true`.
 - `cambiar_visibilidad_personaje_dm(uuid,boolean)`.
 - `listar_personajes_dm_visibilidad()`.
 
-Este archivo es una reconstrucción basada en el estado vivo de Supabase.
+El archivo disponible es una reconstrucción basada en el estado vivo de Supabase, no un SQL histórico original recuperado.
 
-**Conclusión:** documenta funcionalidad existente, pero no representa una migración histórica original ni aparece como versión registrada en `schema_migrations`.
+**Dictamen:** la funcionalidad existe. Sigue pendiente verificar funcionalmente que `listar_personajes_disponibles` filtre correctamente los personajes con `visible_para_jugadores = false`. No declarar cerrado el flujo hasta realizar esa prueba.
 
-## 7. Funciones y estructuras actuales verificadas
+## 7. Registros sin SQL original localizado
 
-Se revisaron las definiciones de funciones y estructuras en PostgreSQL.
+Se identificaron tres versiones registradas sin archivo homónimo en la rama:
 
-Entre las funciones de administración y gastos de vida identificadas se encuentran:
+1. `20261122190449_night_xity_dm_catalog_purchases`.
+2. `20261122200905_night_xity_citizen_identity_autosave`.
+3. `20261210195601_gestionar_objetos_manuales_economia_y_categoria`.
+
+Los dos primeros tienen archivos relacionados con prefijos distintos, descritos en la sección 5.1.
+
+Para `20261210195601`, se buscó el path del SQL en el historial GitHub y no se localizó un commit que contuviera el archivo original.
+
+No reconstruir un archivo y presentarlo como original. Si se conserva una definición viva, debe etiquetarse como snapshot con fecha y origen, no como migración histórica. No ejecutar una reconstrucción en producción como si fuera una migración pendiente.
+
+## 8. Funciones y comportamientos actuales revisados
+
+Entre las funciones actuales identificadas se encuentran:
 
 - `activar_costos_vida_grupo`
 - `activar_vivienda_predeterminada`
@@ -177,12 +181,11 @@ Entre las funciones de administración y gastos de vida identificadas se encuent
 - `gestionar_mis_personajes`
 - `listar_personajes_disponibles`
 - `listar_personajes_dm_gestion`
+- `listar_personajes_dm_visibilidad`
+- `cambiar_visibilidad_personaje_dm`
 - `renombrar_personaje_no_asignado_dm`
 - `resolver_solicitud_vivienda`
 - `solicitar_cambio_vivienda`
-
-También se revisaron las funciones relacionadas con pagos, obligaciones, mora y eventos:
-
 - `solicitar_pago_obligacion`
 - `resolver_pago_obligacion`
 - `registrar_pago_dm_obligacion`
@@ -191,111 +194,50 @@ También se revisaron las funciones relacionadas con pagos, obligaciones, mora y
 - `solicitar_gasto_evento`
 - `resolver_solicitud_evento`
 
-Estas definiciones representan el estado vivo de las funciones en Supabase al momento de la consulta. **No constituyen prueba de que sean idénticas a los scripts SQL originales que se ejecutaron para crearlas.**
-
-### 7.1. Comportamientos identificados
-
-En las funciones de pagos y obligaciones se identificó:
-
+En las funciones de pagos y obligaciones se identificó que:
 - Las solicitudes de pago pueden ser parciales.
-- La aprobación o rechazo de solicitudes de pago corresponde al DM.
-- Los pagos aprobados se registran en el historial de pagos y en los movimientos económicos.
+- La aprobación o rechazo corresponde al DM.
+- Los pagos aprobados se registran en el historial y en los movimientos económicos.
 - La obligación se marca como liquidada cuando el saldo llega a cero.
-- La función de mora aplica una tasa del 66% sobre el saldo pendiente calculado.
-- La reactivación no genera una nueva cuota (`nueva_cuota = 0`).
+- La lógica de mora revisada aplica una tasa del 66% sobre el saldo pendiente calculado.
+- La reactivación revisada no genera una nueva cuota (`nueva_cuota = 0`).
 - Si el personaje no tiene saldo suficiente, la deuda permanece pendiente.
 - La solicitud de eventos valida la asignación del personaje y la disponibilidad del evento.
 
-### 7.2. Ciclos de cobro
+Estas observaciones describen definiciones revisadas en la base actual. No prueban que sean idénticas a los scripts SQL originales ejecutados para crearlas.
 
-Es importante conservar la distinción entre los ciclos identificados:
+## 9. Ciclos económicos que deben conservarse
 
-- **Vivienda:** ciclo de 42 días.
-- **Obligaciones periódicas y eventos:** ciclo de 21 días, según las migraciones correspondientes.
+La revisión identificó ciclos diferentes que no deben homogeneizarse:
 
-Estos ciclos no deben homogeneizarse ni modificarse durante la reconciliación sin una revisión específica de sus dependencias y efectos económicos.
+- **Vivienda:** 42 días.
+- **Obligaciones periódicas y eventos:** 21 días.
 
-## 8. Auditoría preliminar de seguridad y políticas
+La mora compuesta identificada es del 66%. Cualquier cambio en tasas, ciclos, pagos, liquidaciones o reactivaciones requiere una revisión específica de dependencias y efectos económicos. No modificar estos parámetros como parte de la reconciliación documental.
 
-Se realizaron consultas de solo lectura sobre las estructuras y políticas de seguridad de Supabase.
+## 10. Auditoría preliminar de seguridad y políticas
 
-Resultados identificados:
+La revisión identificó los siguientes puntos:
 
-| Elemento | Resultado |
+| Hallazgo | Resultado |
 |---|---:|
-| Funciones públicas | 50 |
-| Funciones `SECURITY DEFINER` | 48 |
 | Tablas públicas base revisadas | 16 |
-| Tablas con RLS habilitado | 16 de 16 |
-| Políticas RLS identificadas | 24 |
-| Advertencias de seguridad relacionadas con `SECURITY DEFINER` | 36 |
+| Tablas revisadas con RLS habilitado | 16 de 16 |
+| Llaves foráneas sin índices de cobertura | 14 |
+| Políticas RLS con advertencias de initplan | 2 |
+| Casos de políticas permisivas múltiples | 5 |
+| Índices duplicados identificados | 1 |
 | Protección contra contraseñas filtradas | Deshabilitada |
 
-Las advertencias de `SECURITY DEFINER` son señales que requieren revisión individual. No demuestran por sí solas que todas las funciones sean vulnerables.
+Estos hallazgos requieren revisión individual y no demuestran por sí solos una vulnerabilidad explotable ni constituyen una auditoría de seguridad concluida.
 
-La protección contra contraseñas filtradas aparece deshabilitada y deberá revisarse en la configuración de autenticación.
+La revisión previa también identificó un riesgo que merece atención prioritaria: la posibilidad de escrituras directas a tablas públicas mediante la clave publicable. Deben verificarse permisos efectivos y políticas por tabla, así como las autorizaciones de las funciones que modifican personajes, inventario, economía y obligaciones.
 
-**Esta revisión es preliminar y no equivale a una auditoría de seguridad concluida.**
+No usar conteos anteriores de funciones `SECURITY DEFINER` como si fueran un resultado vigente y consolidado. La auditoría individual de estas funciones sigue pendiente.
 
-Debe revisarse especialmente la posibilidad de escrituras directas a tablas públicas mediante la clave publicable, así como la autorización efectiva de las funciones que modifican personajes, inventario, economía y obligaciones.
-
-## 9. Criterios para cerrar la reconciliación
-
-1. Conservar el historial de versiones registrado en Supabase como referencia del estado de producción.
-2. Recuperar los scripts SQL originales cuando exista una fuente verificable.
-3. No presentar definiciones actuales de PostgreSQL como migraciones históricas originales.
-4. Cuando no se recupere el original, conservar la definición actual como snapshot documentado y claramente identificado.
-5. Resolver las diferencias de versiones y nombres sin renombrar archivos automáticamente.
-6. Verificar dependencias entre migraciones antes de preparar cambios.
-7. Revisar permisos, políticas RLS y funciones `SECURITY DEFINER`.
-8. Auditar la integridad de los sistemas económicos, inventario, pagos, obligaciones y morosidad.
-9. Realizar pruebas integrales antes de considerar terminada la reconciliación.
-10. No volver a ejecutar en producción migraciones que ya figuran en `schema_migrations`.
-11. No fusionar la rama con `main` hasta completar las verificaciones pendientes.
-
-## 10. Estado de cierre
-
-| Actividad | Estado |
-|---|---|
-| Rama de reconciliación creada | Completo |
-| Historial Supabase consultado | Completo |
-| Archivos GitHub inventariados | Completo |
-| Comparación de contenido SQL realizada | Completo, con diferencias documentadas |
-| Coincidencias exactas identificadas | 24 |
-| Diferencias de comentarios y espacios identificadas | 3 |
-| Diferencias de prefijos de versión identificadas | 2 |
-| Archivos sin correspondencia directa identificados | 5 |
-| Funcionalidad actual de los cinco archivos revisada | Completo |
-| Reconstrucción de visibilidad documentada | Completo |
-| Funciones actuales revisadas | Completo |
-| Revisión preliminar de RLS y seguridad | Completo |
-| Auditoría individual de permisos y funciones | Pendiente |
-| Auditoría económica integral | Pendiente |
-| Pruebas integrales de funcionamiento | Pendiente |
-| Revisión final de documentación y README | Pendiente |
-| Fusión con `main` | No realizada |
-
-## 11. Estado de la rama
-
-Última verificación:
-
-- Repositorio: `Femistri/night-xity`
-- Rama: `reconciliar-migraciones-supabase-2026-12`
-- Commits adelante de `main`: **17**
-- Commits detrás de `main`: **0**
-- Último commit verificado: `e89f79a6be77974570dc22abde6a55ae192cc8a3`
-
-La rama contiene cambios que todavía no se han integrado a `main`.
-
-No fusionar hasta completar las verificaciones pendientes.
-
-## 12. Pendientes adicionales
-
-### 12.1. Catálogo de inventario
+## 11. Catálogo de inventario
 
 **Estado: conciliación cerrada el 9 de diciembre de 2026.**
-
-La revisión del catálogo JSON y de `public.catalogo_productos` quedó concluida:
 
 - El archivo JSON contiene 175 registros.
 - Se identificaron 17 filas vacías, excluidas del universo de comparación.
@@ -305,17 +247,33 @@ La revisión del catálogo JSON y de `public.catalogo_productos` quedó concluid
 
 La revisión se realizó contra el catálogo maestro. No se modificaron datos de Supabase ni archivos de catálogo en GitHub.
 
-Se conserva la semántica de existencias:
-
+Semántica de existencias:
 - `NULL` o `JSON null`: suministro ilimitado.
 - Valor entero, incluido `0`: existencia finita.
 
-No debe interpretarse el valor cero como suministro ilimitado.
+No interpretar el valor cero como suministro ilimitado.
 
-### 12.2. Integridad de los sistemas económicos
+## 12. Pendientes para cerrar la reconciliación
 
-Se debe comprobar de manera integral:
+### 12.1. Seguridad y permisos
+- Revisar políticas RLS por tabla.
+- Verificar permisos de lectura y escritura.
+- Auditar individualmente las funciones `SECURITY DEFINER`.
+- Confirmar validación de identidad y roles.
+- Verificar autorizaciones del DM.
+- Investigar el riesgo de escrituras directas mediante la clave publicable.
+- Revisar protección de datos privados de personajes.
+- Evaluar advertencias de índices, initplan, políticas permisivas múltiples e índice duplicado.
+- Revisar la activación de protección contra contraseñas filtradas.
 
+### 12.2. Visibilidad y administración de personajes
+- Verificar que `listar_personajes_disponibles` excluya personajes con `visible_para_jugadores = false`.
+- Probar el cambio de visibilidad desde el flujo autorizado del DM.
+- Confirmar que la visibilidad no exponga personajes privados ni interfiera con personajes archivados, PNJ o personajes asignados.
+- Probar creación, edición, archivo y listado desde las perspectivas de DM y jugador.
+
+### 12.3. Integridad económica
+Probar de extremo a extremo:
 - Cobros automáticos.
 - Gastos obligatorios y opcionales.
 - Vivienda.
@@ -326,35 +284,76 @@ Se debe comprobar de manera integral:
 - Cálculo y aplicación de mora.
 - Reactivación de servicios.
 - Liquidación de deudas.
+- Manejo de saldo insuficiente.
+- Consistencia entre saldos, historial y movimientos.
 
-Es indispensable conservar la separación entre los ciclos de vivienda de 42 días y los ciclos de obligaciones y eventos de 21 días.
+Conservar la separación entre los ciclos de vivienda de 42 días y los ciclos de obligaciones y eventos de 21 días.
 
-### 12.3. Seguridad
+### 12.4. Documentación histórica
+- Recuperar SQL originales faltantes únicamente cuando exista una fuente verificable.
+- Mantener identificados los snapshots reconstruidos.
+- Resolver diferencias de prefijos sin renombrar archivos automáticamente.
+- Actualizar README y documentación técnica una vez cerradas las auditorías.
+- Registrar qué cambios se hicieron en GitHub y cuáles, en su caso, se aplicaron a Supabase.
 
-La revisión debe profundizar en:
+## 13. Estado de cierre
 
-- Políticas RLS por tabla.
-- Permisos de lectura y escritura.
-- Funciones `SECURITY DEFINER`.
-- Validación de identidad y roles.
-- Autorizaciones del DM.
-- Escrituras directas mediante la clave publicable.
-- Protección de datos privados de personajes.
+| Actividad | Estado |
+|---|---|
+| Rama de reconciliación creada | Completo |
+| Historial Supabase consultado | Completo |
+| Archivos SQL de GitHub inventariados | Completo |
+| Comparación de versiones realizada | Completo |
+| Coincidencias exactas por versión identificadas | 25 |
+| Archivos sin versión exacta identificados | 7 |
+| Diferencias de prefijos identificadas | 2 |
+| Registros sin archivo homónimo identificados | 3 |
+| Funcionalidad actual relacionada con los siete archivos revisada | Completo, con verificaciones funcionales pendientes |
+| Migración del 10 de diciembre identificada en el historial | Completo |
+| SQL original de esa migración recuperado | No localizado |
+| Catálogo de inventario | Cerrado |
+| Revisión preliminar de seguridad | Completa |
+| Auditoría individual de permisos y funciones | Pendiente |
+| Verificación funcional del filtro de visibilidad | Pendiente |
+| Auditoría económica integral | Pendiente |
+| Pruebas integrales de funcionamiento | Pendiente |
+| Revisión final de documentación y README | Pendiente |
+| Fusión con `main` | No realizada |
 
-## Conclusión general de la reconciliación
+## 14. Estado de la rama y estrategia de integración
 
-La reconciliación de Night Xity ha avanzado de una recuperación documental inicial a una comparación técnica del historial de migraciones y del estado actual de Supabase.
+Última verificación visible en GitHub:
 
-Se verificaron 27 versiones registradas en Supabase y 32 archivos SQL en GitHub. La comparación permitió identificar 24 coincidencias exactas, tres diferencias limitadas a comentarios o espacios en blanco, dos diferencias de prefijos de versión y cinco archivos sin correspondencia directa en el historial consultado.
+- Repositorio: `Femistri/night-xity`.
+- Rama: `reconciliar-migraciones-supabase-2026-12`.
+- Último commit observado: `57b0b0797774159e5c4fabddc5a13ab0c4a0cab1`.
+- GitHub muestra la rama **22 commits adelante y 24 commits detrás de `main`**.
 
-También se revisó el estado actual de las funciones relacionadas con administración de personajes, vivienda, pagos, obligaciones, mora y eventos. Se documentaron las diferencias entre la funcionalidad existente y la evidencia histórica disponible.
+La diferencia debe verificarse nuevamente antes de cualquier operación de integración, pues las ramas pueden avanzar.
 
-La revisión preliminar de seguridad confirmó que las 16 tablas públicas base examinadas tienen RLS habilitado, pero también identificó advertencias que requieren una auditoría individual de permisos y funciones.
+**No fusionar la rama completa con `main` para publicar esta actualización documental.** La integración futura debe limitarse al cambio documental revisado mediante un procedimiento controlado que no arrastre los demás commits de la rama.
 
-**El estado actual es de reconciliación documental y comparación técnica avanzada, con auditorías de seguridad, economía y funcionamiento integral todavía pendientes.**
+No realizar reset, rebase, merge general ni actualización forzada como parte de esta tarea documental.
 
-La siguiente fase debe concentrarse en verificar las autorizaciones y dependencias de las funciones y probar los flujos económicos de extremo a extremo. La conciliación del catálogo de inventario está cerrada y no forma parte de los pendientes.
+## 15. Reglas para continuar trabajando
 
-Hasta completar estas verificaciones, no se deberán ejecutar nuevamente las migraciones recuperadas ni fusionar la rama de reconciliación con `main`.
+1. No ejecutar en producción archivos SQL ya representados en el historial o cuya funcionalidad ya exista sin revisar dependencias.
+2. No reconstruir ni presentar snapshots como SQL históricos originales.
+3. No modificar esquema o datos de producción durante la reconciliación documental.
+4. No fusionar la rama completa con `main` para publicar únicamente este documento.
+5. No modificar parámetros económicos sin pruebas y autorización específicas.
+6. Verificar repositorio, rama, commit y archivo antes de cada cambio.
+7. Trabajar una fase, una función o documento y un cambio a la vez; después hacer commit y verificar antes de avanzar.
+8. Registrar explícitamente cualquier cambio autorizado en GitHub o Supabase.
 
-El objetivo final es contar con un repositorio que represente de manera confiable el estado de producción y permita continuar desarrollando Night Xity sin perder funcionalidades, datos ni integridad económica.
+## Conclusión general
+
+La reconciliación de Night Xity cuenta con una comparación actualizada entre el historial de Supabase y los archivos SQL de GitHub. Se identificaron 28 versiones registradas en Supabase y 32 archivos SQL en la rama. La comparación determinó 25 coincidencias exactas por versión, siete archivos sin versión exacta, dos diferencias de prefijos y tres registros de Supabase sin archivo homónimo.
+
+La revisión del estado vivo permitió documentar funcionalidades actuales de inventario, vivienda, administración y visibilidad de personajes, así como pagos, obligaciones, mora y eventos. Se mantiene la distinción entre las funcionalidades existentes y la evidencia histórica de su creación. El SQL original de tres registros no está disponible como archivo homónimo; en particular, el SQL original de la migración del 10 de diciembre no fue localizado.
+
+La conciliación del catálogo de inventario está cerrada. La revisión preliminar de seguridad identificó aspectos que requieren auditoría individual. Siguen pendientes la verificación funcional de visibilidad, la auditoría económica integral y las pruebas de extremo a extremo.
+
+**El estado actual es de reconciliación documental avanzada, no de cierre técnico total.** La siguiente fase debe concentrarse en verificar permisos y autorizaciones, probar la visibilidad de personajes y auditar los flujos económicos sin alterar producción innecesariamente.
+
+La rama de reconciliación no debe fusionarse completa con `main`. Cuando corresponda publicar esta documentación, deberá integrarse únicamente el cambio documental mediante un procedimiento controlado.

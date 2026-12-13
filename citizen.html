@@ -897,6 +897,7 @@
                 <p class="item-info">Consulta de pagos por trabajo, pagos puntuales y salarios periódicos. Esta sección es exclusivamente informativa.</p>
                 <h3>SALARIOS ACTIVOS</h3><div id="citizen-active-salaries">CARGANDO...</div>
                 <h3>PAGOS RECIBIDOS</h3><div id="citizen-income-history">CARGANDO...</div>
+                <h3>VENTAS DE INVENTARIO</h3><div id="citizen-inventory-sales-history">CARGANDO...</div>
             </details>
         </details>
     </section>
@@ -2426,67 +2427,58 @@ elementoSaldoCitizen.classList.toggle("negative", Number(saldoActual) < 0);
 
 const historialEconomicoContainer =
     document.getElementById("citizen-economic-history");
+const historialVentasInventario =
+    document.getElementById("citizen-inventory-sales-history");
 
 const movimientosEconomicos =
     Array.isArray(estadoEconomico?.movimientos)
         ? [...estadoEconomico.movimientos].reverse()
         : [];
 
-if (movimientosEconomicos.length === 0) {
+const renderMovimientoEconomico = (movimiento, esEgreso) => {
+    const etiquetas = {
+        COSTO_DE_VIDA: "GASTO DE VIDA",
+        COMPRA: "COMPRA COMERCIAL",
+        COMPRA_MANUAL: "COMPRA MANUAL",
+        GASTO_VARIABLE: "GASTO VARIABLE",
+        EVENTO: "GASTO DE EVENTO",
+        VENTA_EQUIPO: "VENTA DE INVENTARIO"
+    };
+    const tipoMovimiento =
+        etiquetas[movimiento.subtipo] || movimiento.subtipo || "MOVIMIENTO";
+    const fechaMovimiento = movimiento.fecha
+        ? new Date(movimiento.fecha).toLocaleString("es-MX")
+        : "FECHA NO DISPONIBLE";
+    const montoNumerico = Number(movimiento.monto || 0);
+    const signo = esEgreso ? "−" : "+";
+    return `
+        <div class="item">
+            <div class="item-name">${escaparHTML(movimiento.concepto || "SIN CONCEPTO")}</div>
+            <div class="item-info">
+                ${tipoMovimiento}<br>
+                MONTO: ${signo}${Math.abs(montoNumerico).toLocaleString("es-MX")} CORPOS<br>
+                ${fechaMovimiento}
+            </div>
+        </div>
+    `;
+};
 
-    historialEconomicoContainer.innerHTML =
-        "SIN MOVIMIENTOS REGISTRADOS";
+const movimientosEgreso = movimientosEconomicos.filter(
+    movimiento => String(movimiento.tipo || "").toLowerCase() === "egreso"
+);
+const ventasInventario = movimientosEconomicos.filter(
+    movimiento => movimiento.subtipo === "VENTA_EQUIPO"
+);
 
-} else {
+historialEconomicoContainer.innerHTML = movimientosEgreso.length
+    ? movimientosEgreso.map(movimiento => renderMovimientoEconomico(movimiento, true)).join("")
+    : "SIN EGRESOS REGISTRADOS";
 
-    historialEconomicoContainer.innerHTML =
-        movimientosEconomicos.map(movimiento => {
+historialVentasInventario.innerHTML = ventasInventario.length
+    ? ventasInventario.map(movimiento => renderMovimientoEconomico(movimiento, false)).join("")
+    : "SIN VENTAS DE INVENTARIO REGISTRADAS";
 
-            const esGastoVida =
-                movimiento.subtipo === "COSTO_DE_VIDA";
-
-            const tipoMovimiento =
-                esGastoVida
-                    ? "GASTO DE VIDA"
-                    : movimiento.subtipo === "COMPRA"
-                        ? "COMPRA COMERCIAL"
-                        : movimiento.subtipo === "GASTO_VARIABLE"
-                            ? "GASTO VARIABLE"
-                            : movimiento.subtipo === "EVENTO"
-                                ? "GASTO DE EVENTO"
-                                : movimiento.subtipo || "MOVIMIENTO";
-
-            const fechaMovimiento =
-                movimiento.fecha
-                    ? new Date(movimiento.fecha).toLocaleString("es-MX")
-                    : "FECHA NO DISPONIBLE";
-
-            const montoNumerico = Number(movimiento.monto || 0);
-            const esEgreso = String(movimiento.tipo || "").toLowerCase() === "egreso";
-            const montoMovimiento =
-                `${esEgreso ? "−" : "+"}${Math.abs(montoNumerico).toLocaleString("es-MX")}`;
-
-            return `
-                <div class="item">
-                    <div class="item-name">
-                        ${movimiento.concepto || "SIN CONCEPTO"}
-                    </div>
-
-                    <div class="item-info">
-                        ${tipoMovimiento}
-                        <br>
-                        MONTO: ${montoMovimiento} CORPOS
-                        <br>
-                        ${fechaMovimiento}
-                    </div>
-                </div>
-            `;
-        }).join("");
-
-}
-
-        
-        const economyContainer =
+const economyContainer =
     document.getElementById("citizen-economy");
 
 const gastosObligatorios =

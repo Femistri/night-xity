@@ -661,6 +661,26 @@ header nav button:disabled {
     <div id="dm-character-management-message" role="status" aria-live="polite"></div>
 </details>
     
+<section class="panel" id="player-character-creation" hidden>
+    <h2>PERSONAJES // TU CUENTA</h2>
+    <p id="player-character-count" class="item-info" aria-live="polite">FICHAS DE TU CUENTA: 0/3</p>
+    <form id="player-create-character-form" class="item">
+        <label for="player-create-character-name">NOMBRE DE TU PERSONAJE</label>
+        <input id="player-create-character-name" type="text" required maxlength="40"
+            autocomplete="off" placeholder="Nombre de personaje">
+        <label for="player-create-character-class">CLASE</label>
+        <select id="player-create-character-class" class="value" required>
+            <option value="">ELIGE UNA CLASE</option>
+            <option value="Backup">BACKUP</option>
+            <option value="Data">DATA</option>
+            <option value="Link">LINK</option>
+            <option value="Microchip">MICROCHIP</option>
+        </select>
+        <button id="player-create-character-submit" type="submit">CREAR PERSONAJE</button>
+    </form>
+    <div id="player-create-character-message" class="item-info" role="status" aria-live="polite"></div>
+</section>
+
    <div class="grid" id="citizen-content">
 
 <details id="dm-variable-requests-panel" hidden>
@@ -1543,15 +1563,62 @@ if (esDM) {
     }
 }
 
-if (!personajesAsignados.length && !esDM) {
-    const mensaje = esDM
-        ? "No hay personajes registrados."
-        : "Tu cuenta todavía no tiene personajes asignados.";
+if (!esDM) {
+    const panelCreacion = document.getElementById("player-character-creation");
+    const formularioCreacion = document.getElementById("player-create-character-form");
+    const campoNombre = document.getElementById("player-create-character-name");
+    const campoClase = document.getElementById("player-create-character-class");
+    const botonCrear = document.getElementById("player-create-character-submit");
+    const contador = document.getElementById("player-character-count");
+    const mensajeCreacion = document.getElementById("player-create-character-message");
 
-    const nombre = document.getElementById("citizen-name");
-    if (nombre) nombre.textContent = mensaje;
+    panelCreacion.hidden = false;
+    contador.textContent = `FICHAS DE TU CUENTA: ${personajesAsignados.length}/3`;
 
-    throw new Error(mensaje);
+    if (personajesAsignados.length >= 3) {
+        formularioCreacion.hidden = true;
+        mensajeCreacion.textContent = "HAS ALCANZADO EL LÍMITE DE TRES PERSONAJES.";
+    } else {
+        formularioCreacion.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const nombre = campoNombre.value.trim();
+            const clase = campoClase.value;
+
+            if (!nombre || !clase) {
+                mensajeCreacion.textContent = "ESCRIBE UN NOMBRE Y ELIGE UNA CLASE.";
+                return;
+            }
+
+            botonCrear.disabled = true;
+            mensajeCreacion.textContent = "CREANDO PERSONAJE...";
+
+            try {
+                const { data, error } = await supabaseClient.rpc("crear_personaje_jugador", {
+                    p_nombre_jugador: nombre,
+                    p_clase: clase
+                });
+
+                if (error) throw error;
+                if (!data) throw new Error("El servidor no devolvió el identificador del personaje.");
+
+                localStorage.setItem("nightXity_personaje_activo", data);
+                mensajeCreacion.textContent = "PERSONAJE CREADO. ABRIENDO TU PERFIL...";
+                location.reload();
+            } catch (error) {
+                mensajeCreacion.textContent = "NO SE PUDO CREAR EL PERSONAJE: " + error.message;
+                botonCrear.disabled = false;
+            }
+        });
+    }
+
+    if (!personajesAsignados.length) {
+        const nombreCiudadano = document.getElementById("citizen-name");
+        if (nombreCiudadano) nombreCiudadano.textContent = "CREA TU PRIMER PERSONAJE PARA ENTRAR A CITIZEN NET.";
+        const contenidoCitizen = document.getElementById("citizen-content");
+        if (contenidoCitizen) contenidoCitizen.hidden = true;
+        return;
+    }
 }
 
 if (!personajesAsignados.length && esDM) {

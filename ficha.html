@@ -178,7 +178,7 @@
   <div class="wrap">
     <header>
       <div><div class="kicker">Night Xity // registro ciudadano // 2066</div><h1>HABILIDADES CONFIRMADAS EN Xcatec XomoX</h1></div>
-      <div class="top-actions"><label class="eyebrow" for="character-picker">Consultar personaje</label><select id="character-picker" aria-label="Consultar personaje" disabled><option>CARGANDO...</option></select><nav class="page-links" aria-label="Navegación"><a href="index.html">Volver a portada</a><a href="citizen.html">Volver a Citizen</a><a href="tienda.html">Ir a Tienda DunoXuXa</a><button id="sign-out-button" type="button" class="link-button">Cerrar sesión</button></nav></div>
+      <div class="top-actions"><label class="eyebrow" for="character-picker">Consultar personaje</label><select id="character-picker" aria-label="Consultar personaje" disabled><option>CARGANDO...</option></select><nav class="page-links" aria-label="Navegación"><a href="index.html">Volver a portada</a><a href="citizen.html">Volver a Citizen</a><a href="tienda.html">Ir a Tienda DunoXuXa</a><a href="ficha.html" aria-current="page">Ficha de personaje</a><button id="sign-out-button" type="button" class="link-button">Cerrar sesión</button></nav></div>
     </header>
     <div id="status" class="notice" role="status" aria-live="polite">Conectando con Citizen Net…</div>
     <main id="sheet" class="sheet" hidden>
@@ -258,30 +258,20 @@
       <section class="panel">
         <h2>Economía</h2>
         <div class="label">Saldo disponible</div><div id="balance" class="balance">— CORPOS</div>
+        <details id="sheet-expenses-panel">
+          <summary>EGRESOS</summary>
+          <details><summary>Vivienda</summary><div id="housing" class="list" style="margin-top:12px"></div></details>
+          <details><summary>Servicios</summary><div id="services" class="list" style="margin-top:12px"></div></details>
+        </details>
         <details id="sheet-history-panel">
           <summary>HISTORIAL ECONÓMICO</summary>
-          <details id="sheet-expenses-panel">
-            <summary>EGRESOS</summary>
-            <details id="sheet-purchases-panel">
-              <summary>Compras y movimientos registrados</summary>
-              <div id="history" class="list" style="margin-top:12px"></div>
-            </details>
-            <details id="sheet-housing-panel">
-              <summary>Vivienda</summary>
-              <div id="housing" class="list" style="margin-top:12px"></div>
-            </details>
-            <details id="sheet-services-panel">
-              <summary>Servicios</summary>
-              <div id="services" class="list" style="margin-top:12px"></div>
-            </details>
-          </details>
-          <details class="income-panel" id="sheet-income-panel">
-            <summary>INGRESOS</summary>
-            <p class="empty">Consulta de pagos por trabajo, pagos puntuales, salarios periódicos y ventas de inventario. Esta sección es exclusivamente informativa.</p>
-            <h3>Salarios activos</h3><div id="sheet-active-salaries" class="list"></div>
-            <h3 style="margin-top:16px">Pagos recibidos</h3><div id="sheet-income-history" class="list"></div>
-            <div id="sheet-income-sales" class="list"></div>
-          </details>
+          <div id="history" class="list" style="margin-top:12px"></div>
+        </details>
+        <details class="income-panel" id="sheet-income-panel">
+          <summary>INGRESOS // REGISTRO DE PAGOS</summary>
+          <p class="empty">Consulta de pagos por trabajo, pagos puntuales y salarios periódicos. Esta sección es exclusivamente informativa.</p>
+          <h3>Salarios activos</h3><div id="sheet-active-salaries" class="list"></div>
+          <h3 style="margin-top:16px">Pagos recibidos</h3><div id="sheet-income-history" class="list"></div>
         </details>
       </section>
       <section class="panel">
@@ -681,18 +671,7 @@
       const initials=(displayName.match(/[\p{L}\p{N}]+/gu)||["NX"]).slice(0,2).map(word=>word[0]).join("").toUpperCase();$("monogram").textContent=initials;
       $("balance").textContent=`${fmt(state.saldo_actual)} CORPOS`;
       $("balance").classList.toggle("negative",Number(state.saldo_actual)<0);
-      const movements=[...state.movimientos].reverse();
-      const expenses=movements.filter(move=>String(move.tipo||"").toLowerCase()==="egreso");
-      // Los pagos del DM ya se muestran desde pagos_dm en renderIncomeReadOnly().
-      // pago_dm_id permite excluirlos aquí y evita presentar dos veces el mismo ingreso.
-      const otherIncome=movements.filter(move=>String(move.tipo||"").toLowerCase()==="ingreso"&&!move.pago_dm_id);
-      const renderMovementList=(rows,emptyMessage)=>rows.length?rows.map(move=>{
-        const amount=fmt(Math.abs(Number(move.monto)||0));
-        const date=move.fecha?new Date(move.fecha).toLocaleString("es-MX"):"SIN FECHA";
-        return `<article class="entry"><div class="entry-title">${safe(move.concepto||move.subtipo||"Movimiento")}</div><div class="entry-meta">${safe(String(move.subtipo||move.tipo||"").replaceAll("_"," ").toUpperCase())} · ${amount} CORPOS · ${safe(date)}</div></article>`;
-      }).join(""):`<div class="empty">${emptyMessage}</div>`;
-      $("history").innerHTML=renderMovementList(expenses,"SIN EGRESOS REGISTRADOS");
-      $("sheet-income-sales").innerHTML=renderMovementList(otherIncome,"SIN VENTAS U OTROS INGRESOS REGISTRADOS");
+      const movements=[...state.movimientos].reverse();$("history").innerHTML=movements.length?movements.map(move=>{const isExpense=String(move.tipo||"").toLowerCase()==="egreso";const signedAmount=`${isExpense?"−":"+"}${fmt(Math.abs(Number(move.monto)||0))}`;return `<article class="entry"><div class="entry-title">${safe(move.concepto||move.subtipo||"Movimiento")}</div><div class="entry-meta">${safe(move.tipo||"").toUpperCase()} · ${signedAmount} CORPOS · ${move.fecha?new Date(move.fecha).toLocaleString("es-MX"):"SIN FECHA"}</div></article>`;}).join(""):`<div class="empty">SIN MOVIMIENTOS REGISTRADOS</div>`;
       $("weapons").innerHTML=weaponMarkup(items);
       $("inventory").innerHTML=inventoryMarkup(items);
       renderBodyMap(items);

@@ -303,7 +303,73 @@
             letter-spacing: 2px;
         }
 
-    </style>
+    
+/* HOMOLOGACIÓN VISUAL DE NAVEGACIÓN SUPERIOR */
+header nav.page-nav,
+header nav.page-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+header nav.page-nav a,
+header nav.page-nav button,
+header nav.page-links a,
+header nav.page-links button,
+header #citizen-session-nav button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 9px 14px;
+    border: 1px solid #00ff9c;
+    border-radius: 0;
+    background: transparent;
+    color: #00ff9c;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 1.5px;
+    line-height: 1.2;
+    text-decoration: none;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+header nav.page-nav a:hover,
+header nav.page-nav button:hover,
+header nav.page-links a:hover,
+header nav.page-links button:hover,
+header #citizen-session-nav button:hover {
+    background: #00ff9c;
+    color: #0b0d0e;
+}
+header nav a[aria-current="page"] {
+    background: rgba(0, 255, 156, 0.12);
+    color: #00ff9c;
+}
+header nav button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+@media (max-width: 640px) {
+    header nav.page-nav,
+    header nav.page-links {
+        width: 100%;
+        gap: 8px;
+    }
+    header nav.page-nav a,
+    header nav.page-nav button,
+    header nav.page-links a,
+    header nav.page-links button,
+    header #citizen-session-nav button {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+}
+
+</style>
 
 </head>
 

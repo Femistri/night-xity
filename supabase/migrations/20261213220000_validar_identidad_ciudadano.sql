@@ -17,6 +17,9 @@ DECLARE
     v_clase text;
     v_identidad jsonb;
     v_talentos jsonb;
+    v_talentos_actuales jsonb;
+    v_clase_anterior text;
+    v_talentos_actuales_cumplen boolean;
 BEGIN
     IF v_usuario IS NULL THEN
         RAISE EXCEPTION 'Inicia sesión para guardar la ficha.';
@@ -299,17 +302,45 @@ BEGIN
         RAISE EXCEPTION 'No se encontró el personaje.';
     END IF;
 
-    -- Combina la identidad recibida con la existente para validar
-    -- los talentos de acuerdo con la clase efectiva del personaje.
+    -- Conserva la clase anterior y los talentos ya almacenados.
+    -- Hay personajes históricos que todavía no completan sus elecciones
+    -- obligatorias; no deben quedar bloqueados al guardar otros campos.
+    v_clase_anterior := v_clase;
+    v_talentos_actuales :=
+        COALESCE(v_ficha->'identidad'->'talentos', '[]'::jsonb);
+
+    v_talentos_actuales_cumplen := CASE v_clase_anterior
+        WHEN 'Link' THEN
+            v_talentos_actuales ? 'Red de contactos'
+            AND v_talentos_actuales ? 'Pico de oro'
+        WHEN 'Data' THEN
+            v_talentos_actuales ? 'Mente Férrea'
+            AND v_talentos_actuales ? 'Plugin'
+        WHEN 'Microchip' THEN
+            v_talentos_actuales ? 'Biomecánica'
+            AND v_talentos_actuales ? 'Manitas'
+        WHEN 'Backup' THEN
+            v_talentos_actuales ? 'Sexto sentido'
+            AND (
+                v_talentos_actuales ? 'Lucha con X'
+                OR v_talentos_actuales ? 'Músculos de acero'
+            )
+        ELSE false
+    END;
+
+    -- Combina la identidad recibida con la existente.
     v_identidad :=
         COALESCE(v_ficha->'identidad', '{}'::jsonb) || p_identidad;
 
     v_clase := COALESCE(p_identidad->>'clase', v_clase);
 
-    -- Reglas de talentos obligatorios por clase.
-    -- Solo se comprueban cuando se modifica la clase o los talentos,
-    -- para no bloquear guardados parciales ajenos a esos campos.
-    IF p_identidad ? 'clase' OR p_identidad ? 'talentos' THEN
+    -- Reglas obligatorias:
+    -- 1. Siempre se exigen al cambiar de clase.
+    -- 2. Si el personaje ya cumplía sus requisitos, se impide perderlos.
+    -- 3. Si ya existía incompleto, se permiten guardados y correcciones
+    --    graduales para no bloquear a personajes históricos.
+    IF v_clase IS DISTINCT FROM v_clase_anterior
+       OR v_talentos_actuales_cumplen THEN
         v_talentos := COALESCE(v_identidad->'talentos', '[]'::jsonb);
 
         IF jsonb_typeof(v_talentos) <> 'array' THEN

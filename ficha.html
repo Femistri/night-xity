@@ -258,21 +258,30 @@
       <section class="panel">
         <h2>Economía</h2>
         <div class="label">Saldo disponible</div><div id="balance" class="balance">— CORPOS</div>
-        <details id="sheet-expenses-panel">
-          <summary>EGRESOS</summary>
-          <details><summary>Vivienda</summary><div id="housing" class="list" style="margin-top:12px"></div></details>
-          <details><summary>Servicios</summary><div id="services" class="list" style="margin-top:12px"></div></details>
-        </details>
         <details id="sheet-history-panel">
           <summary>HISTORIAL ECONÓMICO</summary>
-          <div id="history" class="list" style="margin-top:12px"></div>
-        </details>
-        <details class="income-panel" id="sheet-income-panel">
-          <summary>INGRESOS // REGISTRO DE PAGOS</summary>
-          <p class="empty">Consulta de pagos por trabajo, pagos puntuales y salarios periódicos. Esta sección es exclusivamente informativa.</p>
-          <h3>Salarios activos</h3><div id="sheet-active-salaries" class="list"></div>
-          <h3 style="margin-top:16px">Pagos por trabajo y salarios recibidos</h3><div id="sheet-income-history" class="list"></div>
-          <h3 style="margin-top:16px">Ventas de inventario y otros ingresos</h3><div id="sheet-income-sales" class="list"></div>
+          <details id="sheet-expenses-panel">
+            <summary>EGRESOS</summary>
+            <details id="sheet-purchases-panel">
+              <summary>Compras y movimientos registrados</summary>
+              <div id="history" class="list" style="margin-top:12px"></div>
+            </details>
+            <details id="sheet-housing-panel">
+              <summary>Vivienda</summary>
+              <div id="housing" class="list" style="margin-top:12px"></div>
+            </details>
+            <details id="sheet-services-panel">
+              <summary>Servicios</summary>
+              <div id="services" class="list" style="margin-top:12px"></div>
+            </details>
+          </details>
+          <details class="income-panel" id="sheet-income-panel">
+            <summary>INGRESOS</summary>
+            <p class="empty">Consulta de pagos por trabajo, pagos puntuales, salarios periódicos y ventas de inventario. Esta sección es exclusivamente informativa.</p>
+            <h3>Salarios activos</h3><div id="sheet-active-salaries" class="list"></div>
+            <h3 style="margin-top:16px">Pagos recibidos</h3><div id="sheet-income-history" class="list"></div>
+            <div id="sheet-income-sales" class="list"></div>
+          </details>
         </details>
       </section>
       <section class="panel">

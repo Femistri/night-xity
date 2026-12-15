@@ -1499,6 +1499,38 @@ if (esDM) {
             });
             fila.append(guardar);
 
+            if (personaje.asignado && !personaje.es_pnj) {
+                const retirar = document.createElement("button");
+                retirar.type = "button";
+                retirar.textContent = "RETIRAR DE CUENTA";
+                retirar.addEventListener("click", async () => {
+                    const nombre = personaje.nombre_jugador || personaje.nombre_clave;
+                    if (!window.confirm(
+                        `¿Retirar "${nombre}" de la cuenta del jugador? La ficha y su historial se conservarán. Solo se eliminará la asignación.`
+                    )) return;
+
+                    retirar.disabled = true;
+                    mensajeGestion.textContent = "RETIRANDO PERSONAJE DE LA CUENTA...";
+                    try {
+                        const { data, error: retirarError } = await supabaseClient.rpc(
+                            "retirar_personaje_jugador_dm",
+                            { p_personaje_id: personaje.id }
+                        );
+                        if (retirarError) throw retirarError;
+                        if (!data?.exito) throw new Error("El servidor no confirmó el retiro.");
+
+                        mensajeGestion.textContent =
+                            "PERSONAJE RETIRADO. LA FICHA SE CONSERVA Y VUELVE A ESTAR DISPONIBLE.";
+                        await cargarGestionPersonajes();
+                    } catch (error) {
+                        mensajeGestion.textContent =
+                            "NO SE PUDO RETIRAR EL PERSONAJE: " + error.message;
+                        retirar.disabled = false;
+                    }
+                });
+                fila.append(retirar);
+            }
+
             const archivar = document.createElement("button");
             archivar.type = "button";
             archivar.textContent = personaje.archivado_en ? "REACTIVAR" : "ARCHIVAR";

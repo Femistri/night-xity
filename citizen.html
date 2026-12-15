@@ -939,6 +939,12 @@ header nav button:disabled {
                     <summary id="citizen-housing-summary">VIVIENDA Y SOLICITUDES</summary>
                     <div id="citizen-housing-status">CARGANDO...</div>
 
+                    <details id="dm-cancellation-panel" hidden>
+                        <summary>SOLICITUDES DE CANCELACIÓN // ARQUITECTO</summary>
+                        <div id="dm-cancellation-requests">CARGANDO...</div>
+                        <div id="dm-cancellation-message" class="item-info" role="status" aria-live="polite"></div>
+                    </details>
+
                     <details id="dm-housing-panel" hidden>
                         <summary>SOLICITUDES DE VIVIENDA // ARQUITECTO</summary>
                         <div id="dm-housing-requests">CARGANDO...</div>
@@ -1980,7 +1986,7 @@ const { data: perfilActual, error: errorPerfil } = await supabaseClient
 const { data: suscripcionesEconomicas, error: errorSuscripciones } =
     await supabaseClient
         .from("suscripciones_gastos_vida")
-        .select("gasto_id, costo, frecuencia, estado, proximo_cobro")
+        .select("id, gasto_id, costo, frecuencia, estado, proximo_cobro")
         .eq("personaje_id", personajeActivo.id);
 const suscripcionesVivienda = (suscripcionesEconomicas || [])
     .filter(item => item.gasto_id.startsWith("VIV-"));
@@ -2020,6 +2026,15 @@ const { data: solicitudesEventosGlobales, error: errorSolicitudesEventosGlobales
         .eq("estado", "pendiente")
         .order("fecha_solicitud", { ascending: true })
         .limit(50)
+    : { data: [], error: null };
+const { data: solicitudesCancelacionGlobales, error: errorSolicitudesCancelacionGlobales } = esDM
+    ? await supabaseClient
+        .from("solicitudes_gastos_vida")
+        .select("id, personaje_id, gasto_id, estado, mensaje, fecha_solicitud")
+        .eq("tipo_solicitud", "desuscripcion")
+        .eq("estado", "pendiente")
+        .order("fecha_solicitud", { ascending: true })
+        .limit(100)
     : { data: [], error: null };
 // Alias de compatibilidad: algunas versiones anteriores usaban el nombre singular.
 const errorSolicitudesEventosGlobal = errorSolicitudesEventosGlobales;
@@ -2778,6 +2793,12 @@ const renderMovimientos = (
                             }>
                                 ${formatoEstadoCobro(gasto)}
                             </strong>
+                            ${(() => {
+                                const suscripcion = (suscripcionesEconomicas || []).find(item => item.gasto_id === gasto.id);
+                                if (!suscripcion || !["activa", "suspendida"].includes(suscripcion.estado)) return "";
+                                const etiqueta = esDM ? "CANCELAR SERVICIO // DM" : "SOLICITAR CANCELACIÓN";
+                                return `<div style="margin-top:10px;"><button type="button" data-cancelar-suscripcion="${suscripcion.id}" data-nombre-gasto="${String(gasto.nombre).replace(/\"/g, '&quot;')}">${etiqueta}</button></div>`;
+                            })()}
                         </div>
                     </div>
                 `;
@@ -2809,6 +2830,86 @@ economyContainer.innerHTML = `
         "EVENTOS"
     )}
 `;
+
+// Cancelación de servicios: jugador solicita autorización; Arquitecto cancela directamente.
+const mensajeCancelacion = document.getElementById("dm-cancellation-message");
+economyContainer.addEventListener("click", async event => {
+    const boton = event.target.closest("[data-cancelar-suscripcion]");
+    if (!boton) return;
+    const suscripcionId = boton.dataset.cancelarSuscripcion;
+    const nombreGasto = boton.dataset.nombreGasto || "este servicio";
+    const accion = esDM
+        ? `¿Cancelar ${nombreGasto} para este personaje? Las deudas y el historial anteriores se conservarán.`
+        : `¿Enviar al Arquitecto una solicitud para cancelar ${nombreGasto}? El servicio seguirá activo hasta que se resuelva.`;
+    if (!confirm(accion)) return;
+    boton.disabled = true;
+    const rpc = esDM ? "cancelar_gasto_vida_dm" : "solicitar_cancelacion_gasto_vida";
+    const args = esDM
+        ? { p_suscripcion_id: suscripcionId, p_motivo: "Cancelación directa desde Citizen Net." }
+        : { p_suscripcion_id: suscripcionId, p_mensaje: "Solicitud enviada desde Citizen Net." };
+    const { data, error } = await supabaseClient.rpc(rpc, args);
+    if (error) {
+        boton.disabled = false;
+        alert("No se pudo procesar la cancelación: " + error.message);
+        return;
+    }
+    alert(esDM ? "Servicio cancelado. Las obligaciones e historial anteriores se conservaron." : "Solicitud enviada al Arquitecto. El servicio no se cancela hasta su autorización.");
+    location.reload();
+});
+
+// Bandeja global de solicitudes de cancelación para el Arquitecto.
+if (esDM) {
+    const panelCancelaciones = document.getElementById("dm-cancellation-panel");
+    const listaCancelaciones = document.getElementById("dm-cancellation-requests");
+    panelCancelaciones.hidden = false;
+    if (errorSolicitudesCancelacionGlobales) {
+        listaCancelaciones.textContent = "NO SE PUDIERON CARGAR LAS SOLICITUDES.";
+    } else if (!(solicitudesCancelacionGlobales || []).length) {
+        listaCancelaciones.textContent = "SIN SOLICITUDES PENDIENTES.";
+    } else {
+        listaCancelaciones.replaceChildren();
+        (solicitudesCancelacionGlobales || []).forEach(solicitud => {
+            const gasto = catalogoGastosVida.find(item => item.id === solicitud.gasto_id);
+            const bloque = document.createElement("div");
+            bloque.className = "dm-global-request";
+            const info = document.createElement("div");
+            info.className = "item-info";
+            info.textContent = `${gasto?.nombre || solicitud.gasto_id} · PERSONAJE ${solicitud.personaje_id} · ${new Date(solicitud.fecha_solicitud).toLocaleString("es-MX", { timeZone: "America/Cancun" })} · ${solicitud.mensaje || "SIN MENSAJE"}`;
+            const motivo = document.createElement("input");
+            motivo.type = "text";
+            motivo.maxLength = 500;
+            motivo.placeholder = "RESPUESTA / MOTIVO (OPCIONAL)";
+            const aprobar = document.createElement("button");
+            aprobar.type = "button";
+            aprobar.textContent = "AUTORIZAR CANCELACIÓN";
+            aprobar.addEventListener("click", () => resolverCancelacion(solicitud.id, true, motivo.value, aprobar, rechazar));
+            const rechazar = document.createElement("button");
+            rechazar.type = "button";
+            rechazar.textContent = "RECHAZAR";
+            rechazar.addEventListener("click", () => resolverCancelacion(solicitud.id, false, motivo.value, rechazar, aprobar));
+            bloque.append(info, motivo, aprobar, rechazar);
+            listaCancelaciones.append(bloque);
+        });
+    }
+}
+
+async function resolverCancelacion(solicitudId, aprobar, mensaje, boton, alterno) {
+    boton.disabled = true;
+    alterno.disabled = true;
+    const { error } = await supabaseClient.rpc("resolver_cancelacion_gasto_vida", {
+        p_solicitud_id: solicitudId,
+        p_aprobar: aprobar,
+        p_mensaje: mensaje || null
+    });
+    if (error) {
+        boton.disabled = false;
+        alterno.disabled = false;
+        if (mensajeCancelacion) mensajeCancelacion.textContent = "ERROR: " + error.message;
+        return;
+    }
+    if (mensajeCancelacion) mensajeCancelacion.textContent = aprobar ? "CANCELACIÓN AUTORIZADA." : "SOLICITUD RECHAZADA.";
+    location.reload();
+}
 
         const panelEventos = Array.from(
     economyContainer.querySelectorAll("details")

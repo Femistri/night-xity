@@ -1999,6 +1999,14 @@ const { data: solicitudesPropias, error: errorSolicitudesPropias } =
         .eq("tipo_solicitud", "cambio_vivienda")
         .order("fecha_solicitud", { ascending: false })
         .limit(5);
+const { data: solicitudesCancelacionPropias, error: errorSolicitudesCancelacionPropias } =
+    await supabaseClient
+        .from("solicitudes_gastos_vida")
+        .select("id, gasto_id, estado, mensaje, fecha_solicitud, fecha_revision")
+        .eq("personaje_id", personajeActivo.id)
+        .eq("tipo_solicitud", "desuscripcion")
+        .order("fecha_solicitud", { ascending: false })
+        .limit(30);
         const {
     data: solicitudesEventos,
     error: errorSolicitudesEventos
@@ -2036,6 +2044,16 @@ const { data: solicitudesCancelacionGlobales, error: errorSolicitudesCancelacion
         .order("fecha_solicitud", { ascending: true })
         .limit(100)
     : { data: [], error: null };
+const idsPersonajesCancelacionDM = [...new Set((solicitudesCancelacionGlobales || []).map(item => item.personaje_id))];
+const { data: personajesCancelacionDM, error: errorPersonajesCancelacionDM } = esDM && idsPersonajesCancelacionDM.length
+    ? await supabaseClient
+        .from("personajes")
+        .select("id, nombre_clave, nombre_jugador")
+        .in("id", idsPersonajesCancelacionDM)
+    : { data: [], error: null };
+const nombresPersonajesCancelacionDM = new Map(
+    (personajesCancelacionDM || []).map(item => [item.id, item])
+);
 // Alias de compatibilidad: algunas versiones anteriores usaban el nombre singular.
 const errorSolicitudesEventosGlobal = errorSolicitudesEventosGlobales;
 const viviendasCatalogo = gastosVida.vivienda || [];
@@ -2795,9 +2813,26 @@ const renderMovimientos = (
                             </strong>
                             ${(() => {
                                 const suscripcion = (suscripcionesEconomicas || []).find(item => item.gasto_id === gasto.id);
-                                if (!suscripcion || !["activa", "suspendida"].includes(suscripcion.estado)) return "";
+                                const solicitudes = (solicitudesCancelacionPropias || []).filter(item => item.gasto_id === gasto.id);
+                                const ultimaSolicitud = solicitudes[0];
+                                const pendiente = solicitudes.find(item => item.estado === "pendiente");
+                                const nombreSeguro = String(gasto.nombre).replace(/\"/g, '&quot;');
+                                if (errorSolicitudesCancelacionPropias) {
+                                    return `<div class="item-info" style="margin-top:10px;color:#ff8b8b;">NO SE PUDO CONSULTAR EL ESTADO DE TU SOLICITUD. RECARGA CITIZEN.</div>`;
+                                }
+                                if (pendiente) {
+                                    return `<div class="item-info" style="margin-top:10px;color:#ffcc66;"><strong>⏳ CANCELACIÓN PENDIENTE DE AUTORIZACIÓN DEL ARQUITECTO</strong><br>Solicitud: ${new Date(pendiente.fecha_solicitud).toLocaleString("es-MX", { timeZone: "America/Cancun" })}<br>El servicio continúa activo hasta que se resuelva.</div>`;
+                                }
+                                let estadoSolicitud = "";
+                                if (ultimaSolicitud?.estado === "rechazada") {
+                                    estadoSolicitud = `<div class="item-info" style="margin-top:8px;color:#ff8b8b;">ÚLTIMA SOLICITUD RECHAZADA · ${ultimaSolicitud.mensaje || "Puedes enviar una nueva solicitud."}</div>`;
+                                } else if (ultimaSolicitud?.estado === "aprobada") {
+                                    estadoSolicitud = `<div class="item-info" style="margin-top:8px;color:#00ff9c;">CANCELACIÓN AUTORIZADA · ${ultimaSolicitud.mensaje || "Servicio cancelado."}</div>`;
+                                }
+                                if (!suscripcion || !["activa", "suspendida"].includes(suscripcion.estado)) return estadoSolicitud;
                                 const etiqueta = esDM ? "CANCELAR SERVICIO // DM" : "SOLICITAR CANCELACIÓN";
-                                return `<div style="margin-top:10px;"><button type="button" data-cancelar-suscripcion="${suscripcion.id}" data-nombre-gasto="${String(gasto.nombre).replace(/\"/g, '&quot;')}">${etiqueta}</button></div>`;
+                                const boton = `<div style="margin-top:10px;"><button type="button" data-cancelar-suscripcion="${suscripcion.id}" data-nombre-gasto="${nombreSeguro}">${etiqueta}</button></div>`;
+                                return estadoSolicitud + boton;
                             })()}
                         </div>
                     </div>
@@ -2862,19 +2897,31 @@ if (esDM) {
     const panelCancelaciones = document.getElementById("dm-cancellation-panel");
     const listaCancelaciones = document.getElementById("dm-cancellation-requests");
     panelCancelaciones.hidden = false;
-    if (errorSolicitudesCancelacionGlobales) {
-        listaCancelaciones.textContent = "NO SE PUDIERON CARGAR LAS SOLICITUDES.";
+    const seccionViviendaDM = document.getElementById("citizen-housing-section");
+    if ((solicitudesCancelacionGlobales || []).length) {
+        panelCancelaciones.open = true;
+        if (seccionViviendaDM) seccionViviendaDM.open = true;
+    }
+    if (errorSolicitudesCancelacionGlobales || errorPersonajesCancelacionDM) {
+        listaCancelaciones.textContent = "NO SE PUDIERON CARGAR LAS SOLICITUDES DE CANCELACIÓN. REVISA LOS PERMISOS DE LECTURA Y RECARGA CITIZEN.";
     } else if (!(solicitudesCancelacionGlobales || []).length) {
         listaCancelaciones.textContent = "SIN SOLICITUDES PENDIENTES.";
     } else {
         listaCancelaciones.replaceChildren();
+        const encabezadoPendientes = document.createElement("p");
+        encabezadoPendientes.className = "item-info";
+        encabezadoPendientes.textContent = `SOLICITUDES PENDIENTES: ${solicitudesCancelacionGlobales.length}`;
+        listaCancelaciones.append(encabezadoPendientes);
         (solicitudesCancelacionGlobales || []).forEach(solicitud => {
             const gasto = catalogoGastosVida.find(item => item.id === solicitud.gasto_id);
+            const personajeSolicitud = nombresPersonajesCancelacionDM.get(solicitud.personaje_id);
+            const nombrePersonaje = personajeSolicitud?.nombre_clave || "PERSONAJE SIN NOMBRE DISPONIBLE";
+            const nombreJugador = personajeSolicitud?.nombre_jugador ? ` · JUGADOR: ${personajeSolicitud.nombre_jugador}` : "";
             const bloque = document.createElement("div");
-            bloque.className = "dm-global-request";
+            bloque.className = "dm-global-request item";
             const info = document.createElement("div");
             info.className = "item-info";
-            info.textContent = `${gasto?.nombre || solicitud.gasto_id} · PERSONAJE ${solicitud.personaje_id} · ${new Date(solicitud.fecha_solicitud).toLocaleString("es-MX", { timeZone: "America/Cancun" })} · ${solicitud.mensaje || "SIN MENSAJE"}`;
+            info.textContent = `${nombrePersonaje}${nombreJugador} · ${gasto?.nombre || solicitud.gasto_id} · SOLICITUD: ${new Date(solicitud.fecha_solicitud).toLocaleString("es-MX", { timeZone: "America/Cancun" })} · ${solicitud.mensaje || "SIN MENSAJE"}`;
             const motivo = document.createElement("input");
             motivo.type = "text";
             motivo.maxLength = 500;

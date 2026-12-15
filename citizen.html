@@ -664,19 +664,12 @@ header nav button:disabled {
 <section class="panel" id="player-character-creation" hidden>
     <h2>PERSONAJES // TU CUENTA</h2>
     <p id="player-character-count" class="item-info" aria-live="polite">FICHAS DE TU CUENTA: 0/3</p>
-    <form id="player-create-character-form" class="item">
-        <label for="player-create-character-name">NOMBRE DE TU PERSONAJE</label>
-        <input id="player-create-character-name" type="text" required maxlength="40"
-            autocomplete="off" placeholder="Nombre de personaje">
-        <label for="player-create-character-class">CLASE</label>
-        <select id="player-create-character-class" class="value" required>
-            <option value="">ELIGE UNA CLASE</option>
-            <option value="Backup">BACKUP</option>
-            <option value="Data">DATA</option>
-            <option value="Link">LINK</option>
-            <option value="Microchip">MICROCHIP</option>
+    <form id="player-choose-character-form" class="item">
+        <label for="player-available-character-select">PERSONAJES DISPONIBLES</label>
+        <select id="player-available-character-select" class="value" required>
+            <option value="">CARGANDO PERSONAJES DISPONIBLES...</option>
         </select>
-        <button id="player-create-character-submit" type="submit">CREAR PERSONAJE</button>
+        <button id="player-choose-character-submit" type="submit">ELEGIR PERSONAJE</button>
     </form>
     <div id="player-create-character-message" class="item-info" role="status" aria-live="polite"></div>
 </section>
@@ -1565,10 +1558,9 @@ if (esDM) {
 
 if (!esDM) {
     const panelCreacion = document.getElementById("player-character-creation");
-    const formularioCreacion = document.getElementById("player-create-character-form");
-    const campoNombre = document.getElementById("player-create-character-name");
-    const campoClase = document.getElementById("player-create-character-class");
-    const botonCrear = document.getElementById("player-create-character-submit");
+    const formularioEleccion = document.getElementById("player-choose-character-form");
+    const selectorDisponibles = document.getElementById("player-available-character-select");
+    const botonElegir = document.getElementById("player-choose-character-submit");
     const contador = document.getElementById("player-character-count");
     const mensajeCreacion = document.getElementById("player-create-character-message");
 
@@ -1576,45 +1568,89 @@ if (!esDM) {
     contador.textContent = `FICHAS DE TU CUENTA: ${personajesAsignados.length}/3`;
 
     if (personajesAsignados.length >= 3) {
-        formularioCreacion.hidden = true;
+        formularioEleccion.hidden = true;
         mensajeCreacion.textContent = "HAS ALCANZADO EL LÍMITE DE TRES PERSONAJES.";
     } else {
-        formularioCreacion.addEventListener("submit", async event => {
+        selectorDisponibles.disabled = true;
+        botonElegir.disabled = true;
+        mensajeCreacion.textContent = "BUSCANDO PERSONAJES DISPONIBLES...";
+
+        try {
+            const { data: disponibles, error: errorDisponibles } =
+                await supabaseClient.rpc("listar_personajes_disponibles");
+
+            if (errorDisponibles) throw errorDisponibles;
+
+            selectorDisponibles.innerHTML = "";
+            selectorDisponibles.add(new Option("ELIGE UN PERSONAJE", ""));
+
+            (disponibles || []).forEach(personaje => {
+                selectorDisponibles.add(
+                    new Option(`${personaje.nombre_clave} // ${personaje.clase}`, personaje.id)
+                );
+            });
+
+            selectorDisponibles.disabled = false;
+            botonElegir.disabled = false;
+
+            if (!disponibles || disponibles.length === 0) {
+                selectorDisponibles.disabled = true;
+                botonElegir.disabled = true;
+                mensajeCreacion.textContent =
+                    "NO HAY PERSONAJES DISPONIBLES EN ESTE MOMENTO. CONTACTA AL ARQUITECTO.";
+            } else {
+                mensajeCreacion.textContent =
+                    "ELIGE UNA FICHA EXISTENTE. SE CONSERVARÁN SUS CARACTERÍSTICAS Y PROGRESO.";
+            }
+        } catch (error) {
+            selectorDisponibles.innerHTML = "";
+            selectorDisponibles.add(new Option("NO SE PUDO CARGAR EL CATÁLOGO", ""));
+            selectorDisponibles.disabled = true;
+            botonElegir.disabled = true;
+            mensajeCreacion.textContent =
+                "NO SE PUDIERON CARGAR LOS PERSONAJES: " + error.message;
+        }
+
+        formularioEleccion.addEventListener("submit", async event => {
             event.preventDefault();
 
-            const nombre = campoNombre.value.trim();
-            const clase = campoClase.value;
-
-            if (!nombre || !clase) {
-                mensajeCreacion.textContent = "ESCRIBE UN NOMBRE Y ELIGE UNA CLASE.";
+            const personajeId = selectorDisponibles.value;
+            if (!personajeId) {
+                mensajeCreacion.textContent = "SELECCIONA UN PERSONAJE DISPONIBLE.";
                 return;
             }
 
-            botonCrear.disabled = true;
-            mensajeCreacion.textContent = "CREANDO PERSONAJE...";
+            selectorDisponibles.disabled = true;
+            botonElegir.disabled = true;
+            mensajeCreacion.textContent = "ASIGNANDO PERSONAJE A TU CUENTA...";
 
             try {
-                const { data, error } = await supabaseClient.rpc("crear_personaje_jugador", {
-                    p_nombre_jugador: nombre,
-                    p_clase: clase
+                const { data, error } = await supabaseClient.rpc("gestionar_mis_personajes", {
+                    p_accion: "elegir",
+                    p_personaje_id: personajeId
                 });
 
                 if (error) throw error;
-                if (!data) throw new Error("El servidor no devolvió el identificador del personaje.");
 
-                localStorage.setItem("nightXity_personaje_activo", data);
-                mensajeCreacion.textContent = "PERSONAJE CREADO. ABRIENDO TU PERFIL...";
+                localStorage.setItem("nightXity_personaje_activo", personajeId);
+                mensajeCreacion.textContent =
+                    (data || "PERSONAJE ELEGIDO CORRECTAMENTE.") + " ABRIENDO CITIZEN NET...";
                 location.reload();
             } catch (error) {
-                mensajeCreacion.textContent = "NO SE PUDO CREAR EL PERSONAJE: " + error.message;
-                botonCrear.disabled = false;
+                mensajeCreacion.textContent =
+                    "NO SE PUDO ELEGIR EL PERSONAJE: " + error.message;
+                selectorDisponibles.disabled = false;
+                botonElegir.disabled = false;
             }
         });
     }
 
     if (!personajesAsignados.length) {
         const nombreCiudadano = document.getElementById("citizen-name");
-        if (nombreCiudadano) nombreCiudadano.textContent = "CREA TU PRIMER PERSONAJE PARA ENTRAR A CITIZEN NET.";
+        if (nombreCiudadano) {
+            nombreCiudadano.textContent =
+                "ELIGE UN PERSONAJE DISPONIBLE PARA ENTRAR A CITIZEN NET.";
+        }
         const contenidoCitizen = document.getElementById("citizen-content");
         if (contenidoCitizen) contenidoCitizen.hidden = true;
         return;

@@ -42,8 +42,18 @@
         #dm-group-activation { margin:18px 0; }
         #dm-group-activation[hidden] { display:none; }
         #dm-group-activation .dm-group-options { margin:14px 0; }
-        #dm-group-activation .dm-group-option { display:flex; gap:12px; align-items:center; border-bottom:1px solid #333; padding:12px 0; }
-        #dm-group-activation .dm-group-option input { accent-color:#00ff9c; }
+        #dm-group-activation .dm-group-option { display:flex; gap:12px; align-items:center; border:1px solid #383838; border-left:3px solid #555; border-radius:3px; padding:13px 14px; margin:8px 0; background:#101010; cursor:pointer; transition:background .15s,border-color .15s,box-shadow .15s; }
+        #dm-group-activation .dm-group-option:hover { border-color:#777; }
+        #dm-group-activation .dm-group-option:has(input:checked) { background:rgba(0,255,156,.10); border-color:#00ff9c; border-left-width:5px; box-shadow:inset 0 0 0 1px rgba(0,255,156,.12); color:#fff; }
+        #dm-group-activation .dm-group-option input { accent-color:#00ff9c; width:18px; height:18px; flex:0 0 auto; }
+        #dm-group-activation .dm-group-option span { line-height:1.5; }
+        #dm-group-selection-summary { margin:16px 0; padding:14px; border:1px solid #444; border-left:3px solid #00ff9c; background:#101010; }
+        #dm-group-selection-summary h4 { margin:0 0 10px; color:#00ff9c; letter-spacing:1px; }
+        #dm-group-selection-summary ul { margin:0; padding-left:20px; color:#ddd; }
+        #dm-group-selection-summary li { margin:6px 0; line-height:1.45; }
+        #dm-group-selection-summary .dm-group-empty { margin:0; color:#888; }
+        #dm-group-total-line { margin:14px 0 6px; padding:12px 14px; border:1px solid #00ff9c; background:rgba(0,255,156,.07); }
+        #dm-group-total { color:#00ff9c; font-size:1.2rem; }
         #dm-group-activation select { display:block; width:100%; max-width:520px; margin:10px 0; padding:10px; background:#111; color:#eee; border:1px solid #555; }
         #dm-group-activation button { margin:10px 8px 8px 0; padding:10px 14px; background:transparent; border:1px solid #00ff9c; color:#00ff9c; cursor:pointer; }
         #dm-group-activation button:disabled { opacity:.55; cursor:not-allowed; }
@@ -489,6 +499,10 @@ header nav button:disabled {
             <p>Elige varios servicios y, si el personaje aún no tiene vivienda, puedes asignar una primera vivienda. Se validará y cobrará todo en una sola operación; si algo no es válido o el saldo no alcanza, no se aplicará ningún cargo.</p>
             <h3>SERVICIOS PERIÓDICOS</h3>
             <div id="dm-group-options" class="dm-group-options">Selecciona una ficha para cargar sus opciones.</div>
+            <div id="dm-group-selection-summary" aria-live="polite">
+                <h4>RESUMEN DE ACTIVACIÓN</h4>
+                <p class="dm-group-empty">Aún no has seleccionado servicios.</p>
+            </div>
             <div id="dm-group-housing-panel">
                 <label for="dm-group-housing">PRIMERA VIVIENDA (OPCIONAL)</label>
                 <select id="dm-group-housing" disabled>
@@ -496,7 +510,7 @@ header nav button:disabled {
                 </select>
                 <p id="dm-group-housing-note" class="item-info">Solo se puede asignar si la ficha no tiene una vivienda activa, suspendida ni pendiente.</p>
             </div>
-            <div><strong>TOTAL DEL PRIMER COBRO: <span id="dm-group-total">0 CORPOS</span></strong></div>
+            <div id="dm-group-total-line"><strong>TOTAL DEL PRIMER COBRO: <span id="dm-group-total">0 CORPOS</span></strong><div class="item-info">Este es el cargo único de activación. Los servicios periódicos generarán cobros posteriores según su frecuencia.</div></div>
             <button id="dm-group-submit" type="button" disabled>ACTIVAR Y COBRAR EN GRUPO</button>
             <div id="dm-group-activation-message" role="status" aria-live="polite"></div>
         </details>
@@ -1098,6 +1112,7 @@ cargarTienda().finally(() => {
     const selectorViviendaGrupoDM = document.getElementById("dm-group-housing");
     const notaViviendaGrupoDM = document.getElementById("dm-group-housing-note");
     const totalGrupoDM = document.getElementById("dm-group-total");
+    const resumenSeleccionGrupoDM = document.getElementById("dm-group-selection-summary");
     const botonGrupoDM = document.getElementById("dm-group-submit");
     const mensajeGrupoDM = document.getElementById("dm-group-activation-message");
     let usuarioEsDM = false;
@@ -1162,8 +1177,36 @@ cargarTienda().finally(() => {
             return total + Number(gasto?.costo || 0);
         }, 0);
         const vivienda = (gastos.viviendas || []).find(item => item.id === selectorViviendaGrupoDM.value);
-        const total = totalServicios + (vivienda ? Number(vivienda.costo_por_persona ?? vivienda.costo ?? 0) : 0);
+        const costoVivienda = vivienda ? Number(vivienda.costo_por_persona ?? vivienda.costo ?? 0) : 0;
+        const total = totalServicios + costoVivienda;
         totalGrupoDM.textContent = `${total.toLocaleString("es-MX")} CORPOS`;
+
+        const resumen = document.createElement("div");
+        const conceptos = document.createElement("ul");
+        seleccionados.forEach(input => {
+            const gasto = disponibles.find(item => item.id === input.value);
+            if (!gasto) return;
+            const li = document.createElement("li");
+            const frecuencia = gasto.frecuencia === "mensual" ? "cada 42 días" : "cada día";
+            li.textContent = `${gasto.nombre} — ${Number(gasto.costo || 0).toLocaleString("es-MX")} CORPOS de primer cobro; después ${frecuencia}.`;
+            conceptos.append(li);
+        });
+        if (vivienda) {
+            const li = document.createElement("li");
+            li.textContent = `${vivienda.descripcion || vivienda.nombre || "Primera vivienda"} — ${costoVivienda.toLocaleString("es-MX")} CORPOS / 42 días.`;
+            conceptos.append(li);
+        }
+        resumenSeleccionGrupoDM.replaceChildren();
+        const titulo = document.createElement("h4");
+        titulo.textContent = "RESUMEN DE ACTIVACIÓN";
+        resumenSeleccionGrupoDM.append(titulo);
+        if (conceptos.children.length) resumenSeleccionGrupoDM.append(conceptos);
+        else {
+            const vacio = document.createElement("p");
+            vacio.className = "dm-group-empty";
+            vacio.textContent = "Aún no has seleccionado servicios ni primera vivienda.";
+            resumenSeleccionGrupoDM.append(vacio);
+        }
         botonGrupoDM.disabled = !selectorPersonaje.value || total <= 0;
     }
 

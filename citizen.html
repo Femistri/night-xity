@@ -631,6 +631,30 @@ header nav button:disabled {
 <main>
 
 
+<section class="panel" id="dm-global-economy-panel" hidden style="margin-bottom:20px;">
+    <h2>TABLERO ECONÓMICO GLOBAL // ARQUITECTO</h2>
+    <p class="item-info">Supervisión consolidada de Night Xity. Esta vista no modifica saldos, obligaciones ni movimientos.</p>
+    <div class="data" id="dm-global-economy-kpis">
+        <div class="data-box"><div class="label">PERSONAJES ACTIVOS</div><div class="value" id="dm-global-character-count">CARGANDO...</div></div>
+        <div class="data-box"><div class="label">PERSONAJES CON SALDO NEGATIVO</div><div class="value" id="dm-global-negative-count">CARGANDO...</div></div>
+        <div class="data-box"><div class="label">DEUDA PENDIENTE</div><div class="value" id="dm-global-debt-total">CARGANDO...</div></div>
+        <div class="data-box"><div class="label">OBLIGACIONES PENDIENTES / EN MORA</div><div class="value" id="dm-global-obligation-count">CARGANDO...</div></div>
+    </div>
+    <details open>
+        <summary>SALDOS DE TODOS LOS PERSONAJES</summary>
+        <div id="dm-global-balances-list" class="list">CARGANDO...</div>
+    </details>
+    <details>
+        <summary>OBLIGACIONES PENDIENTES Y EN MORA</summary>
+        <div id="dm-global-obligations-list" class="list">CARGANDO...</div>
+    </details>
+    <details>
+        <summary>MOVIMIENTOS ECONÓMICOS RECIENTES // TODOS LOS PERSONAJES</summary>
+        <div id="dm-global-movements-list" class="list">CARGANDO...</div>
+    </details>
+    <div id="dm-global-economy-message" class="item-info" role="status" aria-live="polite"></div>
+</section>
+
 <section class="panel" id="dm-character-gate" hidden>
     <h2>ACCESO DEL ARQUITECTO</h2>
     <label for="dm-character-selector">ELIGE PERSONAJE</label>
@@ -1414,7 +1438,7 @@ if (esDM) {
     const { data: personajes, error: errorPersonajes } =
         await supabaseClient
             .from("personajes")
-            .select("id, nombre_clave, nombre_jugador, clase, ficha")
+            .select("id, nombre_clave, nombre_jugador, clase, es_pnj, ficha")
             .is("archivado_en", null)
             .order("nombre_clave", { ascending: true });
 
@@ -1443,6 +1467,96 @@ if (esDM) {
     personajesAsignados = (asignaciones || [])
         .map(fila => fila.personajes)
         .filter(Boolean);
+}
+
+// Tablero global del Arquitecto: se carga antes del selector de personaje,
+// por lo que no depende de que exista una ficha individual seleccionada.
+if (esDM) {
+    const panelGlobal = document.getElementById("dm-global-economy-panel");
+    panelGlobal.hidden = false;
+    const formatoGlobal = valor => `${Number(valor || 0).toLocaleString("es-MX", { maximumFractionDigits: 2 })} CORPOS`;
+    const listaSaldos = document.getElementById("dm-global-balances-list");
+    const listaObligaciones = document.getElementById("dm-global-obligations-list");
+    const listaMovimientos = document.getElementById("dm-global-movements-list");
+    const avisoGlobal = document.getElementById("dm-global-economy-message");
+    try {
+        // Se usa el saldo persistido en la ficha, igual que el panel individual.
+        // _saldo_personaje es una función interna sin EXECUTE para authenticated.
+        const saldosResultados = personajesAsignados.map(personaje => ({
+            personaje,
+            saldo: Number(personaje.ficha?.economia?.saldo_actual ?? personaje.ficha?.economia?.saldo_inicial ?? 0)
+        }));
+        saldosResultados.sort((a, b) => a.saldo - b.saldo);
+        document.getElementById("dm-global-character-count").textContent = String(saldosResultados.length);
+        document.getElementById("dm-global-negative-count").textContent = String(saldosResultados.filter(item => item.saldo < 0).length);
+        listaSaldos.replaceChildren();
+        if (!saldosResultados.length) listaSaldos.textContent = "NO HAY PERSONAJES ACTIVOS.";
+        saldosResultados.forEach(({ personaje, saldo }) => {
+            const fila = document.createElement("div");
+            fila.className = "item";
+            const nombre = document.createElement("strong");
+            nombre.textContent = `${personaje.nombre_jugador || personaje.nombre_clave || "SIN NOMBRE"} // ${personaje.clase || "SIN CLASE"}${personaje.es_pnj ? " // PNJ" : ""}`;
+            const importe = document.createElement("div");
+            importe.className = "item-info";
+            importe.textContent = `SALDO: ${formatoGlobal(saldo)}${saldo < 0 ? " // SALDO NEGATIVO" : ""}`;
+            if (saldo < 0) importe.style.color = "#ff6868";
+            fila.append(nombre, importe);
+            listaSaldos.append(fila);
+        });
+
+        const { data: obligaciones, error: errorObligaciones } = await supabaseClient
+            .from("obligaciones_gastos_vida")
+            .select("id, personaje_id, gasto_id, monto_base, multa_mora, cargo_reconexion, nueva_cuota, estado, vence_en")
+            .in("estado", ["pendiente", "mora"])
+            .order("vence_en", { ascending: true });
+        if (errorObligaciones) throw errorObligaciones;
+        const idsObligaciones = (obligaciones || []).map(item => item.id);
+        const [cargosResult, pagosResult] = idsObligaciones.length ? await Promise.all([
+            supabaseClient.from("cargos_reactivacion").select("id, obligacion_id, monto, multa_mora, estado").in("obligacion_id", idsObligaciones),
+            supabaseClient.from("pagos_obligaciones").select("id, obligacion_id, monto, estado").in("obligacion_id", idsObligaciones)
+        ]) : [{ data: [], error: null }, { data: [], error: null }];
+        if (cargosResult.error || pagosResult.error) throw (cargosResult.error || pagosResult.error);
+        const saldoObligacion = item => {
+            const base = Number(item.monto_base || 0) + Number(item.multa_mora || 0) + Number(item.cargo_reconexion || 0) + Number(item.nueva_cuota || 0);
+            const extras = (cargosResult.data || []).filter(c => c.obligacion_id === item.id && c.estado !== "liquidada").reduce((n,c) => n + Number(c.monto || 0) + Number(c.multa_mora || 0), 0);
+            const pagos = (pagosResult.data || []).filter(pg => pg.obligacion_id === item.id && pg.estado === "aprobado").reduce((n,pg) => n + Number(pg.monto || 0), 0);
+            return Math.max(0, Math.round((base + extras - pagos + Number.EPSILON) * 100) / 100);
+        };
+        const obligacionesPendientes = (obligaciones || []).map(item => ({ ...item, saldo: saldoObligacion(item) })).filter(item => item.saldo > 0);
+        document.getElementById("dm-global-obligation-count").textContent = String(obligacionesPendientes.length);
+        document.getElementById("dm-global-debt-total").textContent = formatoGlobal(obligacionesPendientes.reduce((n,item) => n + item.saldo, 0));
+        const mapaPersonajes = new Map(personajesAsignados.map(item => [item.id, item]));
+        listaObligaciones.replaceChildren();
+        if (!obligacionesPendientes.length) listaObligaciones.textContent = "NO HAY OBLIGACIONES PENDIENTES.";
+        obligacionesPendientes.forEach(item => {
+            const personaje = mapaPersonajes.get(item.personaje_id);
+            const fila = document.createElement("div"); fila.className = "item";
+            const titulo = document.createElement("strong"); titulo.textContent = `${personaje?.nombre_jugador || personaje?.nombre_clave || "PERSONAJE"} // ${item.gasto_id || "OBLIGACIÓN"}`;
+            const detalle = document.createElement("div"); detalle.className = "item-info";
+            detalle.textContent = `${String(item.estado).toUpperCase()} — SALDO: ${formatoGlobal(item.saldo)} — VENCE: ${item.vence_en ? new Date(item.vence_en).toLocaleDateString("es-MX") : "SIN FECHA"}`;
+            fila.append(titulo, detalle); listaObligaciones.append(fila);
+        });
+
+        const movimientosGlobales = personajesAsignados.flatMap(personaje => {
+            const ficha = personaje.ficha || {};
+            const movimientos = Array.isArray(ficha.economia?.movimientos) ? ficha.economia.movimientos : [];
+            return movimientos.map(movimiento => ({ ...movimiento, _personaje: personaje.nombre_jugador || personaje.nombre_clave || "PERSONAJE" }));
+        }).sort((a,b) => new Date(b.fecha || 0) - new Date(a.fecha || 0)).slice(0, 60);
+        listaMovimientos.replaceChildren();
+        if (!movimientosGlobales.length) listaMovimientos.textContent = "NO HAY MOVIMIENTOS REGISTRADOS EN LAS FICHAS ACTIVAS.";
+        movimientosGlobales.forEach(movimiento => {
+            const fila = document.createElement("div"); fila.className = "item";
+            const titulo = document.createElement("strong"); titulo.textContent = `${movimiento._personaje} // ${movimiento.concepto || movimiento.subtipo || movimiento.tipo || "MOVIMIENTO"}`;
+            const detalle = document.createElement("div"); detalle.className = "item-info";
+            const fecha = movimiento.fecha ? new Date(movimiento.fecha).toLocaleString("es-MX") : "FECHA NO DISPONIBLE";
+            detalle.textContent = `${String(movimiento.tipo || "MOVIMIENTO").toUpperCase()} — ${formatoGlobal(movimiento.monto)} — ${fecha}`;
+            fila.append(titulo, detalle); listaMovimientos.append(fila);
+        });
+        avisoGlobal.textContent = "TABLERO ACTUALIZADO. LOS MOVIMIENTOS SE LEEN DEL HISTORIAL JSON DE CADA FICHA; SE MUESTRAN HASTA 60 REGISTROS RECIENTES.";
+    } catch (error) {
+        avisoGlobal.textContent = "NO SE PUDO COMPLETAR EL TABLERO GLOBAL: " + (error.message || error);
+        console.error("Error en tablero económico global:", error);
+    }
 }
 
 if (esDM) {

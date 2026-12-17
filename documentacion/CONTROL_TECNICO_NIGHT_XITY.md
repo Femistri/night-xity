@@ -145,7 +145,36 @@ Commit observado en captura: f4d1a8e (citizen_dm_retiro).
 SQL guardado en GitHub: supabase/migrations/20261215005627_retirar_personajes_asignados_dm.sql.
 Prueba real: Inesa fue retirada, reapareció en fichas disponibles, el jugador la eligió, la cuenta pasó de 2/3 a 3/3 y el saldo mostrado fue 1,251 CORPOS. Se confirmó que la asignación se retiró y el saldo/ficha/servicios permanecieron.
 En la primera versión la función bloqueaba el retiro por servicios periódicos activos; el usuario eligió RETIRO DIRECTO y se actualizó la función para conservar servicios y datos económicos sin impedir la liberación.
-5. Seguridad: lo que ya se revisó el 13 de diciembre
+4.6 Consola de Arquitecto y registro global de movimientos (17 dic 2026)
+Estado: IMPLEMENTADO EN main / VERIFICACIÓN FUNCIONAL PENDIENTE.
+
+Archivo: dm_movimientos.html. Commit confirmado en main: 0e7c80953f250c64e18509871e3495e80220c0d1 — “Update dm_movimientos.html”. La captura del usuario muestra el archivo en main y el commit abreviado 0e7c809.
+
+Separación de herramientas administrativas:
+
+OBLIGACIONES, PENDIENTES Y MORA abre la vista general de obligaciones.
+GESTIÓN GLOBAL DE OBLIGACIONES dirige al tablero global y enfoca el bloque de obligaciones.
+SOLICITUDES DE PAGO PENDIENTES abre la vista de solicitudes.
+REGISTRAR PAGO DIRECTO abre la vista de pago directo.
+Se mantienen accesos separados para gestión de personajes/PNJ, bandeja global de gastos variables, bandeja global de eventos, activación de costos de vida, operaciones de equipo y pagos a jugadores.
+Las vistas reutilizan nodos y operaciones originales de Citizen Net; la consola los reubica para evitar duplicar IDs y lógica de negocio. No afirmar que se hayan reescrito o independizado todas las herramientas.
+Registro global:
+
+Panel de solo lectura, exclusivo para sesión con rol dm.
+Incluye contadores de movimientos, ingresos y egresos.
+Incluye búsqueda por personaje/concepto/clave, filtro por tipo y filtro por personaje; contempla personajes archivados en la lista.
+Consulta historiales económicos guardados en personajes.ficha->economia->movimientos, operaciones de movimientos_equipo, pagos de pagos_dm y pagos aprobados de pagos_obligaciones.
+Ordena los registros por fecha y presenta concepto, personaje, importe, origen y detalle.
+El código evita duplicar ciertos pagos DM cuando identifica pago_dm_id en el historial de ficha.
+Límites y cautelas:
+
+El commit confirma que el código quedó guardado en GitHub; no demuestra por sí mismo que todas las consultas funcionen en producción.
+No hay evidencia todavía de una prueba funcional completa en navegador con sesión Arquitecto y datos reales.
+El esquema exacto y los permisos efectivos de las consultas a pagos_dm y pagos_obligaciones deben considerarse pendientes de validación si el panel devuelve errores.
+El registro muestra pagos de obligaciones aprobados y operaciones de equipo; no debe describirse como auditoría contable exhaustiva hasta validar cobertura, duplicados y correspondencia de ingresos/egresos.
+No se ha aplicado migración Supabase en este cambio.
+No volver a reconstruir el panel ni repetir la edición ya confirmada. El siguiente paso es una prueba dirigida del panel publicado y corregir solo el primer fallo reproducible.
+Seguridad: lo que ya se revisó el 13 de diciembre
 5.1 Auditoría preliminar de estructura
 En el corte documental del 13 de diciembre:
 

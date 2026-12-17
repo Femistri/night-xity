@@ -3,161 +3,252 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Movimientos globales // Night Xity</title>
+<title>Administración global // Night Xity</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b0d0e;color:#eee;font-family:Arial,Helvetica,sans-serif}
-header{border-bottom:1px solid #444;padding:24px 20px}main{max-width:1100px;margin:auto;padding:28px 20px 70px}
-h1{font-size:26px;letter-spacing:3px;margin:12px 0}.system,.muted{color:#888;font-size:12px}
-.panel{border:1px solid #444;padding:22px;margin:18px 0}.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
-button,a.button{padding:10px 14px;border:1px solid #00ff9c;background:transparent;color:#00ff9c;cursor:pointer;text-decoration:none;font-size:12px;letter-spacing:1px}
-button.active{background:#00ff9c;color:#0b0d0e}
-input,select{background:#111;color:#eee;border:1px solid #555;padding:10px;font:inherit;min-width:220px}
-.item{border-top:1px solid #333;padding:14px 0}.item strong{display:block;overflow-wrap:anywhere}
-.item-info{font-size:12px;color:#999;line-height:1.6;margin-top:5px;overflow-wrap:anywhere}
-.badge{display:inline-block;color:#00ff9c;border:1px solid #00ff9c;padding:2px 6px;font-size:10px;margin-left:7px}
-#error{color:#ff7777}footer{border-top:1px solid #333;text-align:center;padding:25px;color:#555;font-size:10px;letter-spacing:2px}
+:root{--bg:#0b0d0e;--panel:#111516;--line:#3b4142;--text:#eee;--muted:#9aa1a1;--green:#00ff9c;--red:#ff6868;--gold:#e7c66b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+header{border-bottom:1px solid var(--line);padding:24px max(20px,calc((100% - 1180px)/2))}
+main{max-width:1180px;margin:auto;padding:24px 20px 70px}
+h1{font-size:26px;letter-spacing:3px;margin:12px 0}
+h2{font-size:17px;letter-spacing:2px;margin:0 0 16px}
+h3{font-size:14px;letter-spacing:1px;margin:18px 0 10px}
+.system,.muted,.item-info{color:var(--muted);font-size:12px;line-height:1.6}
+.panel{border:1px solid var(--line);background:var(--panel);padding:20px;margin:18px 0}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button,a.button{padding:10px 14px;border:1px solid var(--green);background:transparent;color:var(--green);cursor:pointer;text-decoration:none;font-size:12px;letter-spacing:1px}
+button.active{background:var(--green);color:var(--bg)}
+input,select{background:#111;color:var(--text);border:1px solid #555;padding:10px;font:inherit;min-width:210px;max-width:100%}
+.data{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0}
+.data-box{border:1px solid var(--line);padding:14px}
+.label{color:var(--muted);font-size:10px;letter-spacing:1.5px}
+.value{font-size:22px;margin-top:8px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;letter-spacing:1px}
+.item{border-top:1px solid #333;padding:13px 0}
+.item strong{display:block;overflow-wrap:anywhere}
+.item-info{margin-top:5px;overflow-wrap:anywhere}
+.negative{color:var(--red)}.positive{color:var(--green)}
+.badge{display:inline-block;color:var(--green);border:1px solid var(--green);padding:2px 6px;font-size:10px;margin-left:7px}
+#error{color:var(--red);white-space:pre-wrap}
+.grid-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+footer{border-top:1px solid var(--line);text-align:center;padding:25px;color:#666;font-size:10px;letter-spacing:2px}
+@media(max-width:600px){header{padding:20px}main{padding:16px 12px 50px}.panel{padding:14px}.value{font-size:19px}}
 </style>
 </head>
 <body>
 <header>
-<div class="system">NIGHT XITY // ARQUITECTO</div>
-<h1>MOVIMIENTOS GLOBALES</h1>
-<div class="muted">Registro consolidado de movimientos económicos y de equipo de todos los personajes activos.</div>
-<div class="toolbar">
-<a class="button" href="citizen.html">VOLVER A CITIZEN NET</a>
-<button id="logout" type="button">CERRAR SESIÓN</button>
-</div>
+ <div class="system">NIGHT XITY // ARQUITECTO</div>
+ <h1>ADMINISTRACIÓN GLOBAL</h1>
+ <div class="muted">Supervisión económica, obligaciones y movimientos de todos los personajes activos.</div>
+ <div class="toolbar">
+  <a class="button" href="citizen.html">CITIZEN // PERSONAJE SELECCIONADO</a>
+  <a class="button" href="tienda.html">TIENDA</a>
+  <button id="logout" type="button">CERRAR SESIÓN</button>
+ </div>
 </header>
 <main>
-<section class="panel">
-<h2>FILTROS</h2>
-<div class="toolbar">
-<input id="search" type="search" placeholder="Buscar personaje o concepto">
-<select id="character-filter"><option value="">TODOS LOS PERSONAJES</option></select>
-<select id="kind-filter">
-<option value="todos">TODOS LOS MOVIMIENTOS</option>
-<option value="economia">MOVIMIENTOS ECONÓMICOS</option>
-<option value="equipo">MOVIMIENTOS DE EQUIPO</option>
-</select>
-</div>
-<div class="toolbar">
-<button class="active" data-range="todos">TODOS</button>
-<button data-range="pnj">SOLO PNJ</button>
-<button data-range="jugadores">SOLO PERSONAJES DE JUGADOR</button>
-</div>
-<div id="status" class="item-info">VERIFICANDO SESIÓN Y PERMISOS...</div>
-<div id="error"></div>
+<section class="panel" id="global-dashboard">
+ <h2>TABLERO ECONÓMICO GLOBAL // ARQUITECTO</h2>
+ <p class="item-info">Supervisión consolidada. Esta vista es de consulta y no modifica saldos, obligaciones ni movimientos.</p>
+ <div class="data">
+  <div class="data-box"><div class="label">PERSONAJES ACTIVOS</div><div class="value" id="kpi-characters">CARGANDO...</div></div>
+  <div class="data-box"><div class="label">PERSONAJES CON SALDO NEGATIVO</div><div class="value" id="kpi-negative">CARGANDO...</div></div>
+  <div class="data-box"><div class="label">DEUDA PENDIENTE</div><div class="value" id="kpi-debt">CARGANDO...</div></div>
+  <div class="data-box"><div class="label">OBLIGACIONES PENDIENTES / EN MORA</div><div class="value" id="kpi-obligations">CARGANDO...</div></div>
+ </div>
+ <div class="grid-two">
+  <div><h3>SALDOS DE TODOS LOS PERSONAJES</h3><div id="balances">CARGANDO...</div></div>
+  <div><h3>OBLIGACIONES PENDIENTES Y EN MORA</h3><div id="debts">CARGANDO...</div></div>
+ </div>
+ <div id="dashboard-status" class="item-info" aria-live="polite"></div>
 </section>
+
 <section class="panel">
-<h2 id="results-title">REGISTROS</h2>
-<div id="results">CARGANDO...</div>
+ <h2>GESTIÓN GLOBAL // ARQUITECTO</h2>
+ <p class="item-info">Las operaciones administrativas que requieren formularios especializados permanecen disponibles en Citizen. Esta página concentra el tablero y el registro global para evitar duplicar la ficha personal del personaje.</p>
+ <div class="toolbar">
+  <a class="button" href="citizen.html">GESTIÓN DE PERSONAJES Y PNJ</a>
+  <a class="button" href="citizen.html">GESTIÓN GLOBAL DE OBLIGACIONES</a>
+  <a class="button" href="citizen.html">BANDEJAS DE GASTOS Y EVENTOS</a>
+  <a class="button" href="citizen.html">COSTOS DE VIDA Y VIVIENDA</a>
+  <a class="button" href="citizen.html">EQUIPO Y TRANSFERENCIAS</a>
+  <a class="button" href="citizen.html">PAGOS A JUGADORES / NÓMINAS</a>
+ </div>
+ <p class="item-info">Al abrir Citizen, selecciona el personaje para consultar su identidad, ficha, economía personal, costos de vida, vivienda, obligaciones, equipo e ingresos.</p>
+</section>
+
+<section class="panel">
+ <h2>REGISTRO GLOBAL DE MOVIMIENTOS</h2>
+ <p class="item-info">Consulta consolidada de movimientos económicos y de equipo. Los registros históricos se leen sin modificar sus datos originales.</p>
+ <div class="toolbar">
+  <input id="search" type="search" placeholder="Buscar personaje o concepto">
+  <select id="character-filter"><option value="">TODOS LOS PERSONAJES</option></select>
+  <select id="kind-filter">
+   <option value="todos">TODOS LOS MOVIMIENTOS</option>
+   <option value="economia">MOVIMIENTOS ECONÓMICOS</option>
+   <option value="equipo">MOVIMIENTOS DE EQUIPO</option>
+  </select>
+ </div>
+ <div class="toolbar">
+  <button class="active" data-range="todos">TODOS</button>
+  <button data-range="pnj">SOLO PNJ</button>
+  <button data-range="jugadores">SOLO PERSONAJES DE JUGADOR</button>
+ </div>
+ <div id="movement-status" class="item-info">VERIFICANDO SESIÓN Y PERMISOS...</div>
+ <div id="error"></div>
+ <h3 id="results-title">REGISTROS</h3>
+ <div id="results">CARGANDO...</div>
 </section>
 </main>
-<footer>NIGHT XITY // REGISTRO GLOBAL DE MOVIMIENTOS // ACCESO EXCLUSIVO DEL ARQUITECTO</footer>
+<footer>NIGHT XITY // ADMINISTRACIÓN GLOBAL // ACCESO EXCLUSIVO DEL ARQUITECTO</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const supabaseClient = window.supabase.createClient(
-    "https://mxolzgerwrzeqcfmsxaa.supabase.co",
-    "sb_publishable_ym1P2o0CCXd9E7H89nTaNA_CCldoI6a"
+"use strict";
+const supabaseClient=window.supabase.createClient(
+ "https://mxolzgerwrzeqcfmsxaa.supabase.co",
+ "sb_publishable_ym1P2o0CCXd9E7H89nTaNA_CCldoI6a"
 );
-const $ = id => document.getElementById(id);
-let registros = [];
-let personajes = [];
-let rango = "todos";
-const formatoFecha = valor => valor ? new Date(valor).toLocaleString("es-MX", {
-    timeZone:"America/Cancun", dateStyle:"medium", timeStyle:"short"
-}) : "FECHA NO DISPONIBLE";
-const formatoMonto = valor => `${Number(valor || 0).toLocaleString("es-MX",{maximumFractionDigits:2})} CORPOS`;
-const etiqueta = p => {
-    const nombre = String(p?.nombre_jugador || "").trim();
-    const clave = p?.nombre_clave || "PERSONAJE";
-    return nombre && nombre !== clave ? `${nombre} // ${clave}` : clave;
+const $=id=>document.getElementById(id);
+let registros=[],personajes=[],rango="todos";
+const formatoMonto=v=>`${Number(v||0).toLocaleString("es-MX",{minimumFractionDigits:0,maximumFractionDigits:2})} CORPOS`;
+const formatoFecha=v=>v?new Date(v).toLocaleString("es-MX",{timeZone:"America/Cancun",dateStyle:"medium",timeStyle:"short"}):"FECHA NO DISPONIBLE";
+const etiqueta=p=>{
+ const nombre=String(p?.nombre_jugador||"").trim(),clave=p?.nombre_clave||"PERSONAJE";
+ return nombre&&nombre!==clave?`${nombre} // ${clave}`:clave;
 };
-const escapar = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function render(){
-    const buscar = $("search").value.trim().toLocaleLowerCase("es-MX");
-    const personajeId = $("character-filter").value;
-    const tipo = $("kind-filter").value;
-    const filtrados = registros.filter(r=>{
-        if(personajeId && !(r.personajes_relacionados || [r.personaje_id]).includes(personajeId)) return false;
-        if(tipo!=="todos" && r.tipo_registro!==tipo) return false;
-        if(r.es_pnj && rango==="jugadores") return false;
-        if(!r.es_pnj && rango==="pnj") return false;
-        const texto = `${r.personaje} ${r.concepto} ${r.detalle}`.toLocaleLowerCase("es-MX");
-        return !buscar || texto.includes(buscar);
-    }).sort((a,b)=>new Date(b.fecha||0)-new Date(a.fecha||0));
-    $("results-title").textContent = `REGISTROS (${filtrados.length})`;
-    $("results").replaceChildren();
-    if(!filtrados.length){$("results").textContent="NO HAY MOVIMIENTOS PARA LOS FILTROS SELECCIONADOS.";return;}
-    filtrados.forEach(r=>{
-        const fila=document.createElement("article");fila.className="item";
-        const titulo=document.createElement("strong");
-        titulo.textContent=`${r.personaje} — ${r.concepto}`;
-        const badge=document.createElement("span");badge.className="badge";
-        badge.textContent=r.es_pnj?"PNJ":"JUGADOR";
-        titulo.appendChild(badge);
-        const info=document.createElement("div");info.className="item-info";
-        info.textContent=`${r.tipo_registro==="equipo"?"EQUIPO":"ECONOMÍA"} · ${r.detalle} · ${formatoFecha(r.fecha)}`;
-        fila.append(titulo,info);$("results").appendChild(fila);
-    });
+const escapar=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function saldoFicha(p){
+ const economia=p.ficha?.economia||{};
+ const inicial=Number(economia.saldo_inicial||0);
+ const movimientos=Array.isArray(economia.movimientos)?economia.movimientos:[];
+ return movimientos.reduce((saldo,m)=>{
+  const monto=Number(m?.monto||0);if(!Number.isFinite(monto))return saldo;
+  const tipo=String(m?.tipo||"").toLowerCase();
+  if(tipo==="ingreso")return saldo+monto;
+  if(tipo==="egreso")return saldo-monto;
+  return saldo;
+ },inicial);
+}
+function renderMovimientos(){
+ const buscar=$("search").value.trim().toLocaleLowerCase("es-MX");
+ const pid=$("character-filter").value,tipo=$("kind-filter").value;
+ const lista=registros.filter(r=>{
+  if(pid&&!r.personajes_relacionados.includes(pid))return false;
+  if(tipo!=="todos"&&r.tipo_registro!==tipo)return false;
+  if(r.es_pnj&&rango==="jugadores")return false;
+  if(!r.es_pnj&&rango==="pnj")return false;
+  return !buscar||`${r.personaje} ${r.concepto} ${r.detalle}`.toLocaleLowerCase("es-MX").includes(buscar);
+ }).sort((a,b)=>new Date(b.fecha||0)-new Date(a.fecha||0));
+ $("results-title").textContent=`REGISTROS (${lista.length})`;
+ $("results").replaceChildren();
+ if(!lista.length){$("results").textContent="NO HAY MOVIMIENTOS PARA LOS FILTROS SELECCIONADOS.";return;}
+ lista.forEach(r=>{
+  const fila=document.createElement("article");fila.className="item";
+  const titulo=document.createElement("strong");titulo.textContent=`${r.personaje} — ${r.concepto}`;
+  const badge=document.createElement("span");badge.className="badge";badge.textContent=r.es_pnj?"PNJ":"JUGADOR";titulo.append(badge);
+  const info=document.createElement("div");info.className="item-info";
+  info.textContent=`${r.tipo_registro==="equipo"?"EQUIPO":"ECONOMÍA"} · ${r.detalle} · ${formatoFecha(r.fecha)}`;
+  fila.append(titulo,info);$("results").append(fila);
+ });
+}
+async function cargarTablero(personajesActivos){
+ const saldos=personajesActivos.map(p=>({p,saldo:saldoFicha(p)})).sort((a,b)=>a.saldo-b.saldo);
+ $("kpi-characters").textContent=String(saldos.length);
+ $("kpi-negative").textContent=String(saldos.filter(x=>x.saldo<0).length);
+ $("balances").replaceChildren();
+ if(!saldos.length)$("balances").textContent="NO HAY PERSONAJES ACTIVOS.";
+ saldos.forEach(({p,saldo})=>{
+  const row=document.createElement("div");row.className="item";
+  const title=document.createElement("strong");title.textContent=`${etiqueta(p)} // ${p.clase||"SIN CLASE"}${p.es_pnj?" // PNJ":""}`;
+  const amount=document.createElement("div");amount.className=`item-info ${saldo<0?"negative":"positive"}`;
+  amount.textContent=`SALDO: ${formatoMonto(saldo)}${saldo<0?" // SALDO NEGATIVO":""}`;
+  row.append(title,amount);$("balances").append(row);
+ });
+ const {data:obligaciones,error}=await supabaseClient.from("obligaciones_gastos_vida")
+  .select("id,personaje_id,gasto_id,monto_base,multa_mora,cargo_reconexion,nueva_cuota,estado,vence_en")
+  .in("estado",["pendiente","mora"]).order("vence_en",{ascending:true});
+ if(error)throw error;
+ const ids=(obligaciones||[]).map(x=>x.id);
+ const [cargos,pagos]=ids.length?await Promise.all([
+  supabaseClient.from("cargos_reactivacion").select("id,obligacion_id,monto,multa_mora,estado").in("obligacion_id",ids),
+  supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado").in("obligacion_id",ids)
+ ]):[{data:[],error:null},{data:[],error:null}];
+ if(cargos.error)throw cargos.error;if(pagos.error)throw pagos.error;
+ const saldoObligacion=o=>{
+  const base=Number(o.monto_base||0)+Number(o.multa_mora||0)+Number(o.cargo_reconexion||0)+Number(o.nueva_cuota||0);
+  const extra=(cargos.data||[]).filter(c=>c.obligacion_id===o.id&&c.estado!=="liquidada").reduce((n,c)=>n+Number(c.monto||0)+Number(c.multa_mora||0),0);
+  const pagado=(pagos.data||[]).filter(p=>p.obligacion_id===o.id&&p.estado==="aprobado").reduce((n,p)=>n+Number(p.monto||0),0);
+  return Math.max(0,Math.round((base+extra-pagado+Number.EPSILON)*100)/100);
+ };
+ const mapa=new Map(personajesActivos.map(p=>[p.id,p]));
+ const pendientes=(obligaciones||[]).map(o=>({...o,saldo:saldoObligacion(o)})).filter(o=>o.saldo>0);
+ $("kpi-obligations").textContent=String(pendientes.length);
+ $("kpi-debt").textContent=formatoMonto(pendientes.reduce((n,o)=>n+o.saldo,0));
+ $("debts").replaceChildren();
+ if(!pendientes.length)$("debts").textContent="NO HAY OBLIGACIONES PENDIENTES.";
+ pendientes.forEach(o=>{
+  const row=document.createElement("div");row.className="item";
+  const title=document.createElement("strong");
+  const p=mapa.get(o.personaje_id);
+  title.textContent=`${p?etiqueta(p):"PERSONAJE"} // ${o.gasto_id||"OBLIGACIÓN"}`;
+  const info=document.createElement("div");info.className="item-info";
+  info.textContent=`${String(o.estado).toUpperCase()} — SALDO: ${formatoMonto(o.saldo)} — VENCE: ${o.vence_en?new Date(o.vence_en).toLocaleDateString("es-MX"):"SIN FECHA"}`;
+  row.append(title,info);$("debts").append(row);
+ });
+}
+async function cargarMovimientos(mapa){
+ const respuesta=await fetch("Gastos_de_vida_CBPunk_v1.json?v=1");
+ const catalogo=respuesta.ok?await respuesta.json():{};
+ const nombres=new Map();
+ [...(catalogo.gastos_obligatorios||[]),...(catalogo.gastos_opcionales||[]),...(catalogo.vivienda||[]),...(catalogo.variables||[])].forEach(g=>nombres.set(g.id,g.nombre||g.descripcion||g.id));
+ const economicos=[];
+ personajes.forEach(p=>{
+  const movs=Array.isArray(p.ficha?.economia?.movimientos)?p.ficha.economia.movimientos:[];
+  movs.forEach(m=>{
+   let concepto=String(m.concepto||m.subtipo||m.tipo||"MOVIMIENTO");
+   concepto=concepto.replace(/\bCV-\d{3}\b/g,k=>nombres.get(k)||k);
+   economicos.push({tipo_registro:"economia",personaje_id:p.id,personajes_relacionados:[p.id],personaje:etiqueta(p),es_pnj:!!p.es_pnj,concepto,detalle:`${String(m.tipo||"movimiento").toUpperCase()} · ${formatoMonto(m.monto)}`,fecha:m.fecha||null});
+  });
+ });
+ const {data:equipo,error}=await supabaseClient.from("movimientos_equipo")
+  .select("fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo")
+  .order("fecha",{ascending:false}).limit(1000);
+ if(error)throw error;
+ const equipoRegistros=(equipo||[]).map(m=>{
+  const p=mapa.get(m.origen_personaje_id)||mapa.get(m.destino_personaje_id);
+  const objeto=m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO";
+  const destino=m.destino_tipo==="npc"?"PNJ / COMERCIO":m.destino_tipo==="baja"?"BAJA DEFINITIVA":etiqueta(mapa.get(m.destino_personaje_id));
+  const detalle=m.tipo==="venta"?`VENTA · ${formatoMonto(m.monto)}`:m.tipo==="baja"?`BAJA · ${String(m.motivo||"").toUpperCase()}`:"TRANSFERENCIA SIN COSTO";
+  return {tipo_registro:"equipo",personaje_id:m.origen_personaje_id,personajes_relacionados:[m.origen_personaje_id,m.destino_personaje_id].filter(Boolean),personaje:p?etiqueta(p):"PERSONAJE",es_pnj:!!p?.es_pnj,concepto:objeto,detalle:`${detalle} · DESTINO: ${destino}`,fecha:m.fecha};
+ });
+ registros=[...economicos,...equipoRegistros];
+ $("movement-status").textContent=`REGISTRO CARGADO: ${economicos.length} movimientos económicos y ${equipoRegistros.length} movimientos de equipo. Incluye ${personajes.length} personajes activos.`;
+ renderMovimientos();
 }
 async function iniciar(){
-    const {data:{user},error:authError}=await supabaseClient.auth.getUser();
-    if(authError||!user){$("status").textContent="INICIA SESIÓN PARA CONTINUAR.";return;}
-    const {data:perfil,error:perfilError}=await supabaseClient.from("perfiles").select("rol").eq("id",user.id).maybeSingle();
-    if(perfilError||perfil?.rol!=="dm"){
-        $("status").textContent="ACCESO DENEGADO. ESTA PÁGINA ES EXCLUSIVA DEL ARQUITECTO.";
-        return;
-    }
-    $("status").textContent="ACCESO AUTORIZADO. CONSULTANDO TODOS LOS PERSONAJES ACTIVOS...";
-    const {data:lista,error:errorPersonajes}=await supabaseClient.from("personajes")
-        .select("id,nombre_clave,nombre_jugador,es_pnj,ficha")
-        .is("archivado_en",null).order("nombre_clave",{ascending:true});
-    if(errorPersonajes) throw errorPersonajes;
-    personajes=lista||[];
-    const mapa=new Map(personajes.map(p=>[p.id,p]));
-    personajes.forEach(p=>$("character-filter").add(new Option(etiqueta(p),p.id)));
-    const catalogoRespuesta=await fetch("Gastos_de_vida_CBPunk_v1.json?v=1");
-    const catalogo=catalogoRespuesta.ok?await catalogoRespuesta.json():{};
-    const nombres=new Map();
-    [...(catalogo.gastos_obligatorios||[]),...(catalogo.gastos_opcionales||[]),...(catalogo.vivienda||[]),...(catalogo.variables||[])].forEach(g=>nombres.set(g.id,g.nombre||g.descripcion||g.id));
-    const economicos=[];
-    personajes.forEach(p=>{
-        const movimientos=Array.isArray(p.ficha?.economia?.movimientos)?p.ficha.economia.movimientos:[];
-        movimientos.forEach(m=>{
-            let concepto=String(m.concepto||m.subtipo||m.tipo||"MOVIMIENTO");
-            concepto=concepto.replace(/\bCV-\d{3}\b/g,k=>nombres.get(k)||k);
-            economicos.push({
-                tipo_registro:"economia",personaje_id:p.id,personajes_relacionados:[p.id],personaje:etiqueta(p),es_pnj:!!p.es_pnj,
-                concepto,detalle:`${String(m.tipo||"movimiento").toUpperCase()} · ${formatoMonto(m.monto)}`,
-                fecha:m.fecha||null
-            });
-        });
-    });
-    const {data:equipo,error:errorEquipo}=await supabaseClient.from("movimientos_equipo")
-        .select("fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo")
-        .order("fecha",{ascending:false}).limit(1000);
-    if(errorEquipo) throw errorEquipo;
-    const movimientosEquipo=(equipo||[]).map(m=>{
-        const personajeId=m.origen_personaje_id||m.destino_personaje_id;
-        const p=mapa.get(personajeId);
-        const objeto=m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO";
-        const destino=m.destino_tipo==="npc"?"PNJ / COMERCIO":m.destino_tipo==="baja"?"BAJA DEFINITIVA":etiqueta(mapa.get(m.destino_personaje_id));
-        const detalle=m.tipo==="venta"?`VENTA · ${formatoMonto(m.monto)}`:m.tipo==="baja"?`BAJA · ${String(m.motivo||"").toUpperCase()}`:"TRANSFERENCIA SIN COSTO";
-        return {tipo_registro:"equipo",personaje_id:personajeId,personajes_relacionados:[m.origen_personaje_id,m.destino_personaje_id].filter(Boolean),personaje:p?etiqueta(p):"PERSONAJE",es_pnj:!!p?.es_pnj,concepto:objeto,detalle:`${detalle} · DESTINO: ${destino}`,fecha:m.fecha};
-    });
-    registros=[...economicos,...movimientosEquipo];
-    $("status").textContent=`REGISTRO CARGADO: ${economicos.length} movimientos económicos y ${movimientosEquipo.length} movimientos de equipo. Incluye ${personajes.length} personajes activos.`;
-    render();
+ const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+ if(authError||!user){$("movement-status").textContent="INICIA SESIÓN PARA CONTINUAR.";return;}
+ const {data:perfil,error:perfilError}=await supabaseClient.from("perfiles").select("rol").eq("id",user.id).maybeSingle();
+ if(perfilError||perfil?.rol!=="dm"){$("movement-status").textContent="ACCESO DENEGADO. ESTA PÁGINA ES EXCLUSIVA DEL ARQUITECTO.";return;}
+ $("movement-status").textContent="ACCESO AUTORIZADO. CONSULTANDO DATOS...";
+ const {data:lista,error}=await supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,clase,ficha").is("archivado_en",null).order("nombre_clave",{ascending:true});
+ if(error)throw error;
+ personajes=lista||[];
+ const mapa=new Map(personajes.map(p=>[p.id,p]));
+ personajes.forEach(p=>$("character-filter").add(new Option(etiqueta(p),p.id)));
+ await cargarTablero(personajes);
+ await cargarMovimientos(mapa);
+ $("dashboard-status").textContent="TABLERO ACTUALIZADO. LOS SALDOS SE CALCULAN CON SALDO INICIAL MÁS INGRESOS MENOS EGRESOS DEL HISTORIAL PERSISTIDO.";
 }
-$("search").addEventListener("input",render);
-$("character-filter").addEventListener("change",render);
-$("kind-filter").addEventListener("change",render);
+$("search").addEventListener("input",renderMovimientos);
+$("character-filter").addEventListener("change",renderMovimientos);
+$("kind-filter").addEventListener("change",renderMovimientos);
 document.querySelectorAll("[data-range]").forEach(b=>b.addEventListener("click",()=>{
-    rango=b.dataset.range;document.querySelectorAll("[data-range]").forEach(x=>x.classList.toggle("active",x===b));render();
+ rango=b.dataset.range;document.querySelectorAll("[data-range]").forEach(x=>x.classList.toggle("active",x===b));renderMovimientos();
 }));
 $("logout").addEventListener("click",async()=>{await supabaseClient.auth.signOut();location.href="tienda.html";});
-iniciar().catch(error=>{$("status").textContent="NO SE PUDO CARGAR EL REGISTRO GLOBAL.";$("error").textContent=error?.message||String(error);});
+iniciar().catch(e=>{$("movement-status").textContent="NO SE PUDO CARGAR EL TABLERO."; $("dashboard-status").textContent=e?.message||String(e);$("error").textContent=e?.message||String(e);});
 </script>
 </body>
 </html>

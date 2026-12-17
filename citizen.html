@@ -640,7 +640,7 @@ header nav button:disabled {
         <div class="data-box"><div class="label">DEUDA PENDIENTE</div><div class="value" id="dm-global-debt-total">CARGANDO...</div></div>
         <div class="data-box"><div class="label">OBLIGACIONES PENDIENTES / EN MORA</div><div class="value" id="dm-global-obligation-count">CARGANDO...</div></div>
     </div>
-    <details open>
+    <details>
         <summary>SALDOS DE TODOS LOS PERSONAJES</summary>
         <div id="dm-global-balances-list" class="list">CARGANDO...</div>
     </details>
@@ -648,10 +648,25 @@ header nav button:disabled {
         <summary>OBLIGACIONES PENDIENTES Y EN MORA</summary>
         <div id="dm-global-obligations-list" class="list">CARGANDO...</div>
     </details>
-    <details>
-        <summary>MOVIMIENTOS ECONÓMICOS RECIENTES // TODOS LOS PERSONAJES</summary>
-        <div id="dm-global-movements-list" class="list">CARGANDO...</div>
-    </details>
+    <div class="item" style="margin-top:16px;">
+        <strong>REGISTRO GLOBAL DE MOVIMIENTOS</strong>
+        <p class="item-info">Consulta consolidada de movimientos económicos y de equipo de todos los personajes activos. Solo visible para el Arquitecto.</p>
+        <a class="page-nav" href="dm_movimientos.html">ABRIR MOVIMIENTOS GLOBALES</a>
+    </div>
+    <div id="dm-obligation-tools" hidden class="item" style="margin-top:18px;">
+        <h3>GESTIÓN GLOBAL DE OBLIGACIONES // ARQUITECTO</h3>
+        <p class="item-info">Esta herramienta registra pagos a deudas u obligaciones. No registra trabajos ni salarios; esos pagos se administran en PAGOS A JUGADORES.</p>
+        <h3>SOLICITUDES DE PAGO PENDIENTES</h3>
+        <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
+        <h3>REGISTRAR PAGO DIRECTO A UNA OBLIGACIÓN</h3>
+        <label for="dm-obligation-select">PERSONAJE Y OBLIGACIÓN</label>
+        <select id="dm-obligation-select" class="value">
+            <option value="">ELIGE UNA OBLIGACIÓN</option>
+        </select>
+        <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
+        <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
+        <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO A LA OBLIGACIÓN</button>
+    </div>
     <div id="dm-global-economy-message" class="item-info" role="status" aria-live="polite"></div>
 </section>
 
@@ -763,8 +778,6 @@ header nav button:disabled {
     </div>
     <button id="dm-equipment-submit" type="button">REGISTRAR OPERACIÓN</button>
     <div id="dm-equipment-message" role="status" aria-live="polite"></div>
-    <h3>MOVIMIENTOS RECIENTES DE EQUIPO</h3>
-    <div id="dm-equipment-history">CARGANDO...</div>
 </details>
 <details id="dm-payroll-panel" hidden>
     <summary>PAGOS A JUGADORES // ARQUITECTO</summary>
@@ -987,18 +1000,13 @@ header nav button:disabled {
                         <input id="citizen-obligation-amount" type="number" min="0.01" step="0.01" required placeholder="IMPORTE A PAGAR">
                         <button id="citizen-obligation-request-button" type="button">ENVIAR SOLICITUD DE PAGO</button>
                     </div>
-                    <div id="dm-obligation-tools" hidden>
-                        <h3>REVISIÓN DE SOLICITUDES // DM</h3>
-                        <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
-                        <h3>REGISTRAR PAGO DIRECTO // DM</h3>
-                        <label for="dm-obligation-select">OBLIGACIÓN</label>
-                        <select id="dm-obligation-select" class="value"></select>
-                        <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
-                        <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
-                        <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
-                    </div>
                     <div id="citizen-obligation-message" class="item-info" role="status" aria-live="polite"></div>
                 </details>
+            </details>
+
+            <details id="citizen-equipment-history-panel">
+                <summary>MOVIMIENTOS DE EQUIPO DE ESTE PERSONAJE</summary>
+                <div id="citizen-equipment-history" class="item-info">CARGANDO MOVIMIENTOS...</div>
             </details>
 
             <details class="income-panel" id="citizen-income-panel">
@@ -1469,95 +1477,6 @@ if (esDM) {
         .filter(Boolean);
 }
 
-// Tablero global del Arquitecto: se carga antes del selector de personaje,
-// por lo que no depende de que exista una ficha individual seleccionada.
-if (esDM) {
-    const panelGlobal = document.getElementById("dm-global-economy-panel");
-    panelGlobal.hidden = false;
-    const formatoGlobal = valor => `${Number(valor || 0).toLocaleString("es-MX", { maximumFractionDigits: 2 })} CORPOS`;
-    const listaSaldos = document.getElementById("dm-global-balances-list");
-    const listaObligaciones = document.getElementById("dm-global-obligations-list");
-    const listaMovimientos = document.getElementById("dm-global-movements-list");
-    const avisoGlobal = document.getElementById("dm-global-economy-message");
-    try {
-        // Se usa el saldo persistido en la ficha, igual que el panel individual.
-        // _saldo_personaje es una función interna sin EXECUTE para authenticated.
-        const saldosResultados = personajesAsignados.map(personaje => ({
-            personaje,
-            saldo: Number(personaje.ficha?.economia?.saldo_actual ?? personaje.ficha?.economia?.saldo_inicial ?? 0)
-        }));
-        saldosResultados.sort((a, b) => a.saldo - b.saldo);
-        document.getElementById("dm-global-character-count").textContent = String(saldosResultados.length);
-        document.getElementById("dm-global-negative-count").textContent = String(saldosResultados.filter(item => item.saldo < 0).length);
-        listaSaldos.replaceChildren();
-        if (!saldosResultados.length) listaSaldos.textContent = "NO HAY PERSONAJES ACTIVOS.";
-        saldosResultados.forEach(({ personaje, saldo }) => {
-            const fila = document.createElement("div");
-            fila.className = "item";
-            const nombre = document.createElement("strong");
-            nombre.textContent = `${personaje.nombre_jugador || personaje.nombre_clave || "SIN NOMBRE"} // ${personaje.clase || "SIN CLASE"}${personaje.es_pnj ? " // PNJ" : ""}`;
-            const importe = document.createElement("div");
-            importe.className = "item-info";
-            importe.textContent = `SALDO: ${formatoGlobal(saldo)}${saldo < 0 ? " // SALDO NEGATIVO" : ""}`;
-            if (saldo < 0) importe.style.color = "#ff6868";
-            fila.append(nombre, importe);
-            listaSaldos.append(fila);
-        });
-
-        const { data: obligaciones, error: errorObligaciones } = await supabaseClient
-            .from("obligaciones_gastos_vida")
-            .select("id, personaje_id, gasto_id, monto_base, multa_mora, cargo_reconexion, nueva_cuota, estado, vence_en")
-            .in("estado", ["pendiente", "mora"])
-            .order("vence_en", { ascending: true });
-        if (errorObligaciones) throw errorObligaciones;
-        const idsObligaciones = (obligaciones || []).map(item => item.id);
-        const [cargosResult, pagosResult] = idsObligaciones.length ? await Promise.all([
-            supabaseClient.from("cargos_reactivacion").select("id, obligacion_id, monto, multa_mora, estado").in("obligacion_id", idsObligaciones),
-            supabaseClient.from("pagos_obligaciones").select("id, obligacion_id, monto, estado").in("obligacion_id", idsObligaciones)
-        ]) : [{ data: [], error: null }, { data: [], error: null }];
-        if (cargosResult.error || pagosResult.error) throw (cargosResult.error || pagosResult.error);
-        const saldoObligacion = item => {
-            const base = Number(item.monto_base || 0) + Number(item.multa_mora || 0) + Number(item.cargo_reconexion || 0) + Number(item.nueva_cuota || 0);
-            const extras = (cargosResult.data || []).filter(c => c.obligacion_id === item.id && c.estado !== "liquidada").reduce((n,c) => n + Number(c.monto || 0) + Number(c.multa_mora || 0), 0);
-            const pagos = (pagosResult.data || []).filter(pg => pg.obligacion_id === item.id && pg.estado === "aprobado").reduce((n,pg) => n + Number(pg.monto || 0), 0);
-            return Math.max(0, Math.round((base + extras - pagos + Number.EPSILON) * 100) / 100);
-        };
-        const obligacionesPendientes = (obligaciones || []).map(item => ({ ...item, saldo: saldoObligacion(item) })).filter(item => item.saldo > 0);
-        document.getElementById("dm-global-obligation-count").textContent = String(obligacionesPendientes.length);
-        document.getElementById("dm-global-debt-total").textContent = formatoGlobal(obligacionesPendientes.reduce((n,item) => n + item.saldo, 0));
-        const mapaPersonajes = new Map(personajesAsignados.map(item => [item.id, item]));
-        listaObligaciones.replaceChildren();
-        if (!obligacionesPendientes.length) listaObligaciones.textContent = "NO HAY OBLIGACIONES PENDIENTES.";
-        obligacionesPendientes.forEach(item => {
-            const personaje = mapaPersonajes.get(item.personaje_id);
-            const fila = document.createElement("div"); fila.className = "item";
-            const titulo = document.createElement("strong"); titulo.textContent = `${personaje?.nombre_jugador || personaje?.nombre_clave || "PERSONAJE"} // ${nombreVivienda(item.gasto_id)}`;
-            const detalle = document.createElement("div"); detalle.className = "item-info";
-            detalle.textContent = `${String(item.estado).toUpperCase()} — SALDO: ${formatoGlobal(item.saldo)} — VENCE: ${item.vence_en ? new Date(item.vence_en).toLocaleDateString("es-MX") : "SIN FECHA"}`;
-            fila.append(titulo, detalle); listaObligaciones.append(fila);
-        });
-
-        const movimientosGlobales = personajesAsignados.flatMap(personaje => {
-            const ficha = personaje.ficha || {};
-            const movimientos = Array.isArray(ficha.economia?.movimientos) ? ficha.economia.movimientos : [];
-            return movimientos.map(movimiento => ({ ...movimiento, _personaje: personaje.nombre_jugador || personaje.nombre_clave || "PERSONAJE" }));
-        }).sort((a,b) => new Date(b.fecha || 0) - new Date(a.fecha || 0)).slice(0, 60);
-        listaMovimientos.replaceChildren();
-        if (!movimientosGlobales.length) listaMovimientos.textContent = "NO HAY MOVIMIENTOS REGISTRADOS EN LAS FICHAS ACTIVAS.";
-        movimientosGlobales.forEach(movimiento => {
-            const fila = document.createElement("div"); fila.className = "item";
-            const titulo = document.createElement("strong"); titulo.textContent = `${movimiento._personaje} // ${movimiento.concepto || movimiento.subtipo || movimiento.tipo || "MOVIMIENTO"}`;
-            const detalle = document.createElement("div"); detalle.className = "item-info";
-            const fecha = movimiento.fecha ? new Date(movimiento.fecha).toLocaleString("es-MX") : "FECHA NO DISPONIBLE";
-            detalle.textContent = `${String(movimiento.tipo || "MOVIMIENTO").toUpperCase()} — ${formatoGlobal(movimiento.monto)} — ${fecha}`;
-            fila.append(titulo, detalle); listaMovimientos.append(fila);
-        });
-        avisoGlobal.textContent = "TABLERO ACTUALIZADO. LOS MOVIMIENTOS SE LEEN DEL HISTORIAL JSON DE CADA FICHA; SE MUESTRAN HASTA 60 REGISTROS RECIENTES.";
-    } catch (error) {
-        avisoGlobal.textContent = "NO SE PUDO COMPLETAR EL TABLERO GLOBAL: " + (error.message || error);
-        console.error("Error en tablero económico global:", error);
-    }
-}
 
 if (esDM) {
     const panelGestion = document.getElementById("dm-character-management");
@@ -1952,6 +1871,45 @@ const cargarIngresosCiudadano = async personajeId => {
 };
 await cargarIngresosCiudadano(personajeActivo.id);
 
+// Historial de equipo del personaje activo; no se mezcla con el tablero global.
+{
+    const contenedorEquipo = document.getElementById("citizen-equipment-history");
+    const { data: movimientosEquipoPJ, error: errorMovimientosEquipoPJ } = await supabaseClient
+        .from("movimientos_equipo")
+        .select("fecha, tipo, origen_personaje_id, destino_tipo, destino_personaje_id, objeto, monto, motivo")
+        .or(`origen_personaje_id.eq.${personajeActivo.id},destino_personaje_id.eq.${personajeActivo.id}`)
+        .order("fecha", { ascending: false })
+        .limit(30);
+    if (errorMovimientosEquipoPJ) {
+        contenedorEquipo.textContent = "NO SE PUDO CONSULTAR EL HISTORIAL DE EQUIPO.";
+    } else if (!movimientosEquipoPJ?.length) {
+        contenedorEquipo.textContent = "SIN MOVIMIENTOS DE EQUIPO REGISTRADOS PARA ESTE PERSONAJE.";
+    } else {
+        contenedorEquipo.replaceChildren();
+        const etiquetaEquipo = id => {
+            const personaje = personajesAsignados.find(item => item.id === id);
+            return personaje ? etiquetaPersonaje(personaje) : "OTRO PERSONAJE";
+        };
+        movimientosEquipoPJ.forEach(movimiento => {
+            const fila = document.createElement("div");
+            fila.className = "item-info";
+            const tipo = movimiento.tipo === "baja"
+                ? `BAJA · ${String(movimiento.motivo || "").toUpperCase()}`
+                : movimiento.tipo === "venta"
+                    ? `VENTA · ${Number(movimiento.monto || 0).toLocaleString("es-MX")} CORPOS`
+                    : "TRANSFERENCIA DE EQUIPO · SIN COSTO";
+            const objeto = movimiento.objeto?.nombre || movimiento.objeto?.catalogo_id || "EQUIPO";
+            const destino = movimiento.destino_tipo === "npc"
+                ? "PNJ / COMERCIO"
+                : movimiento.destino_tipo === "baja"
+                    ? "BAJA DEFINITIVA"
+                    : etiquetaEquipo(movimiento.destino_personaje_id);
+            fila.textContent = `${tipo} — ${objeto} — ${etiquetaEquipo(movimiento.origen_personaje_id)} → ${destino} — ${new Date(movimiento.fecha).toLocaleString("es-MX", { timeZone: "America/Cancun" })}`;
+            contenedorEquipo.appendChild(fila);
+        });
+    }
+}
+
 
 if (esDM) {
     const panelPagos = document.getElementById("dm-payroll-panel");
@@ -2188,6 +2146,95 @@ const nombreVivienda = id => {
     return gasto?.descripcion || gasto?.nombre || nombresGastosVidaConocidos[clave] || clave || "OBLIGACIÓN";
 };
 
+// Tablero global del Arquitecto: se carga antes del selector de personaje,
+// por lo que no depende de que exista una ficha individual seleccionada.
+if (esDM) {
+    const panelGlobal = document.getElementById("dm-global-economy-panel");
+    panelGlobal.hidden = false;
+    const formatoGlobal = valor => `${Number(valor || 0).toLocaleString("es-MX", { maximumFractionDigits: 2 })} CORPOS`;
+    const listaSaldos = document.getElementById("dm-global-balances-list");
+    const listaObligaciones = document.getElementById("dm-global-obligations-list");
+    const avisoGlobal = document.getElementById("dm-global-economy-message");
+    try {
+        // Replica la fuente oficial public._saldo_personaje:
+        // saldo inicial + ingresos - egresos del historial persistido.
+        const calcularSaldoOficial = personaje => {
+            const economia = personaje.ficha?.economia || {};
+            const saldoInicial = Number(economia.saldo_inicial || 0);
+            const movimientos = Array.isArray(economia.movimientos) ? economia.movimientos : [];
+            return movimientos.reduce((saldo, movimiento) => {
+                const monto = Number(movimiento?.monto || 0);
+                if (!Number.isFinite(monto)) return saldo;
+                if (String(movimiento?.tipo || "").toLowerCase() === "ingreso") return saldo + monto;
+                if (String(movimiento?.tipo || "").toLowerCase() === "egreso") return saldo - monto;
+                return saldo;
+            }, saldoInicial);
+        };
+        const saldosResultados = personajesAsignados.map(personaje => ({
+            personaje,
+            saldo: calcularSaldoOficial(personaje)
+        }));
+        saldosResultados.sort((a, b) => a.saldo - b.saldo);
+        document.getElementById("dm-global-character-count").textContent = String(saldosResultados.length);
+        document.getElementById("dm-global-negative-count").textContent = String(saldosResultados.filter(item => item.saldo < 0).length);
+        listaSaldos.replaceChildren();
+        if (!saldosResultados.length) listaSaldos.textContent = "NO HAY PERSONAJES ACTIVOS.";
+        saldosResultados.forEach(({ personaje, saldo }) => {
+            const fila = document.createElement("div");
+            fila.className = "item";
+            const nombre = document.createElement("strong");
+            nombre.textContent = `${personaje.nombre_jugador || personaje.nombre_clave || "SIN NOMBRE"} // ${personaje.clase || "SIN CLASE"}${personaje.es_pnj ? " // PNJ" : ""}`;
+            const importe = document.createElement("div");
+            importe.className = "item-info";
+            importe.textContent = `SALDO: ${formatoGlobal(saldo)}${saldo < 0 ? " // SALDO NEGATIVO" : ""}`;
+            if (saldo < 0) importe.style.color = "#ff6868";
+            fila.append(nombre, importe);
+            listaSaldos.append(fila);
+        });
+
+        const { data: obligaciones, error: errorObligaciones } = await supabaseClient
+            .from("obligaciones_gastos_vida")
+            .select("id, personaje_id, gasto_id, monto_base, multa_mora, cargo_reconexion, nueva_cuota, estado, vence_en")
+            .in("estado", ["pendiente", "mora"])
+            .order("vence_en", { ascending: true });
+        if (errorObligaciones) throw errorObligaciones;
+        const idsObligaciones = (obligaciones || []).map(item => item.id);
+        const [cargosResult, pagosResult] = idsObligaciones.length ? await Promise.all([
+            supabaseClient.from("cargos_reactivacion").select("id, obligacion_id, monto, multa_mora, estado").in("obligacion_id", idsObligaciones),
+            supabaseClient.from("pagos_obligaciones").select("id, obligacion_id, monto, estado").in("obligacion_id", idsObligaciones)
+        ]) : [{ data: [], error: null }, { data: [], error: null }];
+        if (cargosResult.error || pagosResult.error) throw (cargosResult.error || pagosResult.error);
+        const saldoObligacion = item => {
+            const base = Number(item.monto_base || 0) + Number(item.multa_mora || 0) + Number(item.cargo_reconexion || 0) + Number(item.nueva_cuota || 0);
+            const extras = (cargosResult.data || []).filter(c => c.obligacion_id === item.id && c.estado !== "liquidada").reduce((n,c) => n + Number(c.monto || 0) + Number(c.multa_mora || 0), 0);
+            const pagos = (pagosResult.data || []).filter(pg => pg.obligacion_id === item.id && pg.estado === "aprobado").reduce((n,pg) => n + Number(pg.monto || 0), 0);
+            return Math.max(0, Math.round((base + extras - pagos + Number.EPSILON) * 100) / 100);
+        };
+        const obligacionesPendientes = (obligaciones || []).map(item => ({ ...item, saldo: saldoObligacion(item) })).filter(item => item.saldo > 0);
+        document.getElementById("dm-global-obligation-count").textContent = String(obligacionesPendientes.length);
+        document.getElementById("dm-global-debt-total").textContent = formatoGlobal(obligacionesPendientes.reduce((n,item) => n + item.saldo, 0));
+        const mapaPersonajes = new Map(personajesAsignados.map(item => [item.id, item]));
+        listaObligaciones.replaceChildren();
+        if (!obligacionesPendientes.length) listaObligaciones.textContent = "NO HAY OBLIGACIONES PENDIENTES.";
+        obligacionesPendientes.forEach(item => {
+            const personaje = mapaPersonajes.get(item.personaje_id);
+            const fila = document.createElement("div"); fila.className = "item";
+            const titulo = document.createElement("strong"); titulo.textContent = `${personaje?.nombre_jugador || personaje?.nombre_clave || "PERSONAJE"} // ${nombreVivienda(item.gasto_id)}`;
+            const detalle = document.createElement("div"); detalle.className = "item-info";
+            detalle.textContent = `${String(item.estado).toUpperCase()} — SALDO: ${formatoGlobal(item.saldo)} — VENCE: ${item.vence_en ? new Date(item.vence_en).toLocaleDateString("es-MX") : "SIN FECHA"}`;
+            fila.append(titulo, detalle); listaObligaciones.append(fila);
+        });
+
+        // El registro consolidado se consulta en dm_movimientos.html.
+        // Aquí solo se supervisan saldos y obligaciones.
+        avisoGlobal.textContent = "TABLERO ACTUALIZADO. LOS SALDOS SE CALCULAN CON EL MISMO CRITERIO QUE public._saldo_personaje.";
+    } catch (error) {
+        avisoGlobal.textContent = "NO SE PUDO COMPLETAR EL TABLERO GLOBAL: " + (error.message || error);
+        console.error("Error en tablero económico global:", error);
+    }
+}
+
+
 // Obligaciones y pagos: consulta del libro de deuda y operaciones mediante RPC.
 const panelObligaciones = document.getElementById("citizen-obligations-section");
 const estadoObligaciones = document.getElementById("citizen-obligations-status");
@@ -2345,10 +2392,15 @@ if (esDM) {
     const obligacionesGlobalesMap = new Map((obligacionesGlobales || []).map(item => [item.id, item]));
     const personajesGlobalesMap = new Map((personajesAsignados || []).map(personaje => [personaje.id, personaje]));
 
-    selectorDM.replaceChildren(...obligacionesGlobalesPendientes.map(item => {
+    selectorDM.replaceChildren(new Option("ELIGE UNA OBLIGACIÓN", ""));
+    obligacionesGlobalesPendientes.forEach(item => {
         const personaje = personajesGlobalesMap.get(item.personaje_id);
-        return new Option(`${personaje?.nombre_clave || "PERSONAJE"} — ${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoGlobal(item))}`, item.id);
-    }));
+        const identidad = personaje ? etiquetaPersonaje(personaje) : "PERSONAJE NO ENCONTRADO";
+        selectorDM.add(new Option(
+            `${identidad} — ${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoGlobal(item))}`,
+            item.id
+        ));
+    });
 
     const solicitudesGlobales = (pagosGlobalesResult.data || []).filter(pago => pago.estado === "solicitado");
     if (erroresGlobales) {
@@ -2440,7 +2492,7 @@ if (esDM) {
             boton.disabled = false;
             return;
         }
-        mensajeObligaciones.textContent = "PAGO DIRECTO REGISTRADO.";
+        mensajeObligaciones.textContent = "PAGO A LA OBLIGACIÓN REGISTRADO. NO ES UN PAGO POR TRABAJO NI SALARIO.";
         location.reload();
     });
 }
@@ -2800,6 +2852,8 @@ const renderMovimientoEconomico = (movimiento, esEgreso) => {
     };
     const tipoMovimiento =
         etiquetas[movimiento.subtipo] || movimiento.subtipo || "MOVIMIENTO";
+    const conceptoVisible = String(movimiento.concepto || "SIN CONCEPTO")
+        .replace(/\bCV-\d{3}\b/g, clave => nombreVivienda(clave));
     const fechaMovimiento = movimiento.fecha
         ? new Date(movimiento.fecha).toLocaleString("es-MX")
         : "FECHA NO DISPONIBLE";
@@ -2807,7 +2861,7 @@ const renderMovimientoEconomico = (movimiento, esEgreso) => {
     const signo = esEgreso ? "−" : "+";
     return `
         <div class="item">
-            <div class="item-name">${escaparHTML(movimiento.concepto || "SIN CONCEPTO")}</div>
+            <div class="item-name">${escaparHTML(conceptoVisible)}</div>
             <div class="item-info">
                 ${tipoMovimiento}<br>
                 MONTO: ${signo}${Math.abs(montoNumerico).toLocaleString("es-MX")} CORPOS<br>
@@ -2839,7 +2893,11 @@ const gastosObligatorios =
     gastosVida.gastos_obligatorios || [];
 
 const gastosOpcionales =
-    gastosVida.gastos_opcionales || [];
+    (gastosVida.gastos_opcionales || []).filter(gasto => {
+        const suscripcion = (suscripcionesEconomicas || [])
+            .find(item => item.gasto_id === gasto.id);
+        return suscripcion && ["activa", "suspendida", "cancelada"].includes(suscripcion.estado);
+    });
 
 const gastosVariables =
     gastosVida.variables?.filter(
@@ -2861,6 +2919,7 @@ const formatoEstadoCobro = gasto => {
     const suscripcion = (suscripcionesEconomicas || [])
         .find(item => item.gasto_id === gasto.id);
     if (!suscripcion) return "NO ACTIVADO · ACTÍVALO EN TIENDA";
+    if (suscripcion.estado === "cancelada") return "ESTADO: CANCELADO";
     if (suscripcion.estado === "suspendida") {
         return "SUSPENDIDO POR MORA · LIQUIDA EN TIENDA";
     }
@@ -3301,8 +3360,15 @@ if (esDM) {
                         timeStyle: "short"
                     });
 
+                const importeSolicitado = document.createElement("div");
+                importeSolicitado.className = "item-info";
+                importeSolicitado.textContent = "IMPORTE SOLICITADO: " +
+                    (solicitud.importe_solicitado !== null && solicitud.importe_solicitado !== undefined
+                        ? `${Number(solicitud.importe_solicitado).toLocaleString("es-MX")} CORPOS`
+                        : "NO ESPECIFICADO");
+
                 const label = document.createElement("label");
-                label.textContent = "IMPORTE A APROBAR (CORPOS)";
+                label.textContent = "IMPORTE QUE AUTORIZA EL ARQUITECTO (CORPOS)";
                 const importe = document.createElement("input");
                 importe.type = "number";
                 importe.min = "0.01";
@@ -3328,7 +3394,7 @@ if (esDM) {
                 rechazar.dataset.variableAction = "rechazar";
                 rechazar.dataset.requestId = solicitud.id;
 
-                tarjeta.append(titulo, fecha, label, importe, aprobar, rechazar);
+                tarjeta.append(titulo, fecha, importeSolicitado, label, importe, aprobar, rechazar);
                 listaVariables.appendChild(tarjeta);
             });
         }
@@ -4507,7 +4573,6 @@ if (esDM) {
     const selectorMotivo = document.getElementById("dm-equipment-reason");
     const botonOperacion = document.getElementById("dm-equipment-submit");
     const mensajeOperacion = document.getElementById("dm-equipment-message");
-    const historialEquipo = document.getElementById("dm-equipment-history");
     panelEquipoDM.hidden = false;
 
     const objetosGestionables = inventarioDetallado.filter(objeto =>
@@ -4541,46 +4606,6 @@ if (esDM) {
     if (!objetosGestionables.length) {
         mensajeOperacion.textContent = "El personaje seleccionado no tiene implantes ni armas registrados para gestionar.";
         botonOperacion.disabled = true;
-    }
-
-    const etiquetaDestinoEquipo = movimiento => {
-        if (movimiento.destino_tipo === "npc") return "PNJ / COMERCIO";
-        if (movimiento.destino_tipo === "baja") return "BAJA DEFINITIVA";
-        const persona = personajesAsignados.find(
-            item => item.id === movimiento.destino_personaje_id
-        );
-        return persona ? etiquetaPersonaje(persona) : "OTRO PJ";
-    };
-    // El mismo registro se consulta desde el personaje de origen y desde el destinatario.
-    // Así la transferencia aparece en el historial de ambos sin duplicar movimientos ni tocar saldos.
-    const { data: movimientosEquipo, error: errorMovimientosEquipo } =
-        await supabaseClient
-            .from("movimientos_equipo")
-            .select("fecha, tipo, origen_personaje_id, destino_tipo, destino_personaje_id, objeto, monto, motivo")
-            .or(`origen_personaje_id.eq.${personajeActivo.id},destino_personaje_id.eq.${personajeActivo.id}`)
-            .order("fecha", { ascending: false })
-            .limit(10);
-
-    if (errorMovimientosEquipo) {
-        historialEquipo.textContent = "No se pudo cargar el historial de equipo.";
-    } else if (!movimientosEquipo?.length) {
-        historialEquipo.textContent = "SIN MOVIMIENTOS DE EQUIPO REGISTRADOS.";
-    } else {
-        historialEquipo.replaceChildren();
-        movimientosEquipo.forEach(movimiento => {
-            const fila = document.createElement("div");
-            fila.className = "item-info";
-            const origen = personajesAsignados.find(
-                item => item.id === movimiento.origen_personaje_id
-            );
-            const tipo = movimiento.tipo === "baja"
-                ? `BAJA · ${String(movimiento.motivo || "").toUpperCase()}`
-                : movimiento.tipo === "venta"
-                    ? `VENTA · ${Number(movimiento.monto).toLocaleString("es-MX")} CORPOS`
-                    : "TRANSFERENCIA DE EQUIPO · SIN COSTO";
-            fila.textContent = `${tipo} — ${movimiento.objeto?.nombre || movimiento.objeto?.catalogo_id || "EQUIPO"} — ${origen ? etiquetaPersonaje(origen) : "ORIGEN"} → ${etiquetaDestinoEquipo(movimiento)} — ${new Date(movimiento.fecha).toLocaleString("es-MX", { timeZone: "America/Cancun" })}`;
-            historialEquipo.appendChild(fila);
-        });
     }
 
     botonOperacion.addEventListener("click", async () => {

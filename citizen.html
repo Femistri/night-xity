@@ -1531,7 +1531,7 @@ if (esDM) {
         obligacionesPendientes.forEach(item => {
             const personaje = mapaPersonajes.get(item.personaje_id);
             const fila = document.createElement("div"); fila.className = "item";
-            const titulo = document.createElement("strong"); titulo.textContent = `${personaje?.nombre_jugador || personaje?.nombre_clave || "PERSONAJE"} // ${item.gasto_id || "OBLIGACIÓN"}`;
+            const titulo = document.createElement("strong"); titulo.textContent = `${personaje?.nombre_jugador || personaje?.nombre_clave || "PERSONAJE"} // ${nombreVivienda(item.gasto_id)}`;
             const detalle = document.createElement("div"); detalle.className = "item-info";
             detalle.textContent = `${String(item.estado).toUpperCase()} — SALDO: ${formatoGlobal(item.saldo)} — VENCE: ${item.vence_en ? new Date(item.vence_en).toLocaleDateString("es-MX") : "SIN FECHA"}`;
             fila.append(titulo, detalle); listaObligaciones.append(fila);
@@ -2177,9 +2177,15 @@ const catalogoGastosVida = [
     ...(gastosVida.gastos_opcionales || []),
     ...(gastosVida.variables || [])
 ];
+const nombresGastosVidaConocidos = {
+    "CV-017": "Desactivar publicidad",
+    "CV-019": "Renta de vehículo",
+    "CV-020": "Energía / combustible del vehículo"
+};
 const nombreVivienda = id => {
-    const gasto = catalogoGastosVida.find(item => item.id === id);
-    return gasto?.descripcion || gasto?.nombre || id;
+    const clave = String(id || "").trim();
+    const gasto = catalogoGastosVida.find(item => String(item.id) === clave);
+    return gasto?.descripcion || gasto?.nombre || nombresGastosVidaConocidos[clave] || clave || "OBLIGACIÓN";
 };
 
 // Obligaciones y pagos: consulta del libro de deuda y operaciones mediante RPC.
@@ -4545,6 +4551,8 @@ if (esDM) {
         );
         return persona ? etiquetaPersonaje(persona) : "OTRO PJ";
     };
+    // El mismo registro se consulta desde el personaje de origen y desde el destinatario.
+    // Así la transferencia aparece en el historial de ambos sin duplicar movimientos ni tocar saldos.
     const { data: movimientosEquipo, error: errorMovimientosEquipo } =
         await supabaseClient
             .from("movimientos_equipo")
@@ -4569,7 +4577,7 @@ if (esDM) {
                 ? `BAJA · ${String(movimiento.motivo || "").toUpperCase()}`
                 : movimiento.tipo === "venta"
                     ? `VENTA · ${Number(movimiento.monto).toLocaleString("es-MX")} CORPOS`
-                    : "TRANSFERENCIA SIN COSTO";
+                    : "TRANSFERENCIA DE EQUIPO · SIN COSTO";
             fila.textContent = `${tipo} — ${movimiento.objeto?.nombre || movimiento.objeto?.catalogo_id || "EQUIPO"} — ${origen ? etiquetaPersonaje(origen) : "ORIGEN"} → ${etiquetaDestinoEquipo(movimiento)} — ${new Date(movimiento.fecha).toLocaleString("es-MX", { timeZone: "America/Cancun" })}`;
             historialEquipo.appendChild(fila);
         });

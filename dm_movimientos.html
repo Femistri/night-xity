@@ -641,10 +641,10 @@ header nav button:disabled {
  <p class="item-info">Selecciona una herramienta. Las operaciones conservan las funciones y validaciones originales de Citizen Net.</p>
  <div class="dm-console-menu">
   <button data-tool="dm-global-economy-panel">TABLERO Y SALDOS GLOBALES</button>
-  <button data-tool="dm-obligation-tools">OBLIGACIONES, PENDIENTES Y MORA</button>
-  <button data-tool="dm-obligation-tools">GESTIÓN GLOBAL DE OBLIGACIONES</button>
-  <button data-tool="dm-obligation-tools">SOLICITUDES DE PAGO PENDIENTES</button>
-  <button data-tool="dm-obligation-tools">REGISTRAR PAGO DIRECTO</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="overview">OBLIGACIONES, PENDIENTES Y MORA</button>
+  <button data-tool="dm-global-economy-panel" data-focus-target="global-obligations">GESTIÓN GLOBAL DE OBLIGACIONES</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="requests">SOLICITUDES DE PAGO PENDIENTES</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="direct">REGISTRAR PAGO DIRECTO</button>
   <button data-tool="dm-character-management">GESTIÓN DE PERSONAJES Y PNJ</button>
   <button data-tool="dm-variable-requests-panel">BANDEJA GLOBAL DE GASTOS VARIABLES</button>
   <button data-tool="dm-event-requests-panel">BANDEJA GLOBAL DE EVENTOS</button>
@@ -658,9 +658,21 @@ header nav button:disabled {
 <div id="dm-console-workspace"></div>
 <section class="panel" id="dm-global-movements-console" hidden>
  <h2>REGISTRO GLOBAL DE MOVIMIENTOS</h2>
- <p class="item-info">Registro de movimientos económicos y de equipo consultado desde las fichas y la tabla de movimientos.</p>
- <label for="dm-movements-search">BUSCAR</label><input id="dm-movements-search" type="search" placeholder="Personaje o concepto">
- <div id="dm-movements-console-list" class="list">EL REGISTRO SE CARGA AL ABRIR ESTA HERRAMIENTA.</div>
+ <p class="item-info">Libro consolidado de movimientos económicos y operaciones de equipo. Incluye personajes activos y archivados. Solo lectura.</p>
+ <div class="data">
+  <div class="data-box"><div class="label">MOVIMIENTOS EN REGISTRO</div><div class="value" id="dm-movements-count">CARGANDO...</div></div>
+  <div class="data-box"><div class="label">INGRESOS</div><div class="value" id="dm-movements-income">—</div></div>
+  <div class="data-box"><div class="label">EGRESOS</div><div class="value" id="dm-movements-expense">—</div></div>
+ </div>
+ <label for="dm-movements-search">BUSCAR PERSONAJE, CONCEPTO O CLAVE</label>
+ <input id="dm-movements-search" type="search" placeholder="Nombre, concepto, clave...">
+ <label for="dm-movements-type">TIPO DE MOVIMIENTO</label>
+ <select id="dm-movements-type" class="value"><option value="">TODOS LOS MOVIMIENTOS</option><option value="ingreso">INGRESOS</option><option value="egreso">EGRESOS</option><option value="equipo">OPERACIONES DE EQUIPO</option></select>
+ <label for="dm-movements-character">PERSONAJE</label>
+ <select id="dm-movements-character" class="value"><option value="">TODOS LOS PERSONAJES</option></select>
+ <div class="page-nav"><button id="dm-movements-refresh" type="button">ACTUALIZAR REGISTRO</button></div>
+ <div id="dm-movements-message" class="item-info" role="status" aria-live="polite">PREPARANDO CONSULTA...</div>
+ <div id="dm-movements-console-list" class="list">CARGANDO MOVIMIENTOS...</div>
 </section>
 
 
@@ -1012,8 +1024,10 @@ header nav button:disabled {
 
                 <details id="citizen-obligations-section">
                     <summary>OBLIGACIONES, MORA Y PAGOS</summary>
+                    <div data-obligation-view="overview">
                     <div id="citizen-obligations-status" class="item-info">CARGANDO OBLIGACIONES...</div>
                     <div id="citizen-obligations-list"></div>
+                    </div>
                     <div id="citizen-obligation-payment-request" hidden>
                         <h3>SOLICITAR PAGO DE UNA OBLIGACIÓN</h3>
                         <label for="citizen-obligation-select">OBLIGACIÓN</label>
@@ -1023,14 +1037,18 @@ header nav button:disabled {
                         <button id="citizen-obligation-request-button" type="button">ENVIAR SOLICITUD DE PAGO</button>
                     </div>
                     <div id="dm-obligation-tools" hidden>
+                        <div data-obligation-view="requests">
                         <h3>REVISIÓN DE SOLICITUDES // DM</h3>
                         <div id="dm-obligation-requests" class="item-info">CARGANDO...</div>
+                        </div>
+                        <div data-obligation-view="direct">
                         <h3>REGISTRAR PAGO DIRECTO // DM</h3>
                         <label for="dm-obligation-select">OBLIGACIÓN</label>
                         <select id="dm-obligation-select" class="value"></select>
                         <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
                         <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
                         <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
+                        </div>
                     </div>
                     <div id="citizen-obligation-message" class="item-info" role="status" aria-live="polite"></div>
                 </details>
@@ -5283,18 +5301,21 @@ renderFobias();
 // Consola DM: reubica nodos originales sin duplicar IDs ni reescribir sus operaciones.
 (() => {
  const workspace=document.getElementById("dm-console-workspace");
- const ids=["dm-global-movements-console","dm-global-economy-panel","dm-character-gate","dm-character-management","dm-variable-requests-panel","dm-event-requests-panel","dm-living-costs-panel","dm-equipment-panel","dm-payroll-panel","dm-cancellation-panel","dm-housing-panel","citizen-obligations-section"];
+ const ids=["dm-global-movements-console","dm-global-economy-panel","dm-character-gate","dm-character-management","dm-variable-requests-panel","dm-event-requests-panel","dm-living-costs-panel","dm-equipment-panel","dm-payroll-panel","citizen-housing-section","citizen-obligations-section"];
  ids.forEach(id=>{const node=document.getElementById(id);if(node)workspace.appendChild(node);});
  const gate=document.getElementById("dm-character-gate");
  const status=document.getElementById("dm-console-status");
  document.querySelectorAll("[data-tool]").forEach(button=>button.addEventListener("click",()=>{
-  const id=button.dataset.tool;
-  let target=document.getElementById(id);
-  if(id==="dm-obligation-tools") target=document.getElementById("citizen-obligations-section");
+  const target=document.getElementById(button.dataset.tool);
   if(!target)return;
   workspace.querySelectorAll(":scope > *").forEach(node=>{node.hidden=node!==target;});
   if(target.tagName==="DETAILS")target.open=true;
-  if(target.id==="citizen-obligations-section")target.open=true;
+  if(target.id==="citizen-obligations-section"){
+   target.open=true;
+   const view=button.dataset.obligationViewTarget||"overview";
+   target.querySelectorAll("[data-obligation-view]").forEach(node=>{node.hidden=node.dataset.obligationView!==view;});
+  }
+  if(button.dataset.focusTarget==="global-obligations")target.querySelectorAll("details").forEach(node=>{node.open=!!node.querySelector("#dm-global-obligations-list");});
   document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===button));
   target.scrollIntoView({behavior:"smooth",block:"start"});
  }));
@@ -5322,6 +5343,60 @@ cargarDatosCitizenNet();
     });
     refreshCloseControls();
     new MutationObserver(() => requestAnimationFrame(refreshCloseControls)).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+(() => {
+ const $=id=>document.getElementById(id),panel=$("dm-global-movements-console");
+ if(!panel)return;
+ const list=$("dm-movements-console-list"),message=$("dm-movements-message"),search=$("dm-movements-search"),type=$("dm-movements-type"),character=$("dm-movements-character");
+ let records=[];
+ const money=n=>Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})+" CORPOS";
+ const date=v=>v?new Date(v).toLocaleString("es-MX",{timeZone:"America/Cancun"}):"FECHA NO DISPONIBLE";
+ const add=r=>records.push({...r,amount:Number(r.amount||0)});
+ const personName=p=>(p?.nombre_jugador&&p.nombre_jugador!==p.nombre_clave?p.nombre_jugador+" // ":"")+(p?.nombre_clave||"PERSONAJE");
+ const load=async()=>{
+  message.textContent="CONSULTANDO HISTORIALES Y MOVIMIENTOS...";list.textContent="CARGANDO...";records=[];
+  try{
+   const {data:{user},error:authError}=await supabaseClient.auth.getUser();if(authError||!user)throw new Error("Inicia sesión para consultar el registro.");
+   const {data:perfil,error:perfilError}=await supabaseClient.from("perfiles").select("rol").eq("id",user.id).maybeSingle();
+   if(perfilError||perfil?.rol!=="dm")throw new Error("Acceso exclusivo del Arquitecto.");
+   const [pr,er,pd,po]=await Promise.all([
+    supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,archivado_en,ficha").order("nombre_clave"),
+    supabaseClient.from("movimientos_equipo").select("id,fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo").order("fecha",{ascending:false}).limit(1000),
+    supabaseClient.from("pagos_dm").select("id,personaje_id,tipo,origen,monto,concepto,pagado_en").order("pagado_en",{ascending:false}).limit(1000),
+    supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado,origen,pagado_en,obligaciones_gastos_vida(personaje_id,gasto_id)").eq("estado","aprobado").order("pagado_en",{ascending:false}).limit(1000)
+   ]);
+   for(const r of [pr,er,pd,po])if(r.error)throw r.error;
+   const people=pr.data||[],byId=new Map(people.map(p=>[p.id,p]));
+   character.replaceChildren(new Option("TODOS LOS PERSONAJES",""));
+   people.forEach(p=>character.add(new Option(personName(p)+(p.archivado_en?" // ARCHIVADO":""),p.id)));
+   const paidIds=new Set();
+   people.forEach(p=>(Array.isArray(p.ficha?.economia?.movimientos)?p.ficha.economia.movimientos:[]).forEach((m,i)=>{
+    if(m.pago_dm_id)paidIds.add(String(m.pago_dm_id));
+    add({id:"ficha-"+p.id+"-"+i,source:"ECONOMÍA",kind:m.tipo==="ingreso"?"ingreso":"egreso",personId:p.id,person:personName(p),concept:m.concepto||m.subtipo||m.tipo||"MOVIMIENTO",detail:[m.subtipo,m.catalogo_id,m.quien_pago&&("PAGÓ: "+m.quien_pago),m.quien_cobro&&("RECIBIÓ: "+m.quien_cobro)].filter(Boolean).join(" · "),amount:m.monto,when:m.fecha});
+   }));
+   (pd.data||[]).forEach(p=>{if(paidIds.has(String(p.id)))return;const who=byId.get(p.personaje_id);add({id:"pago-"+p.id,source:"PAGOS DM",kind:"ingreso",personId:p.personaje_id,person:personName(who),concept:p.concepto||p.tipo||"PAGO",detail:"REGISTRO DE PAGO DM · "+(p.origen||""),amount:p.monto,when:p.pagado_en});});
+   (po.data||[]).forEach(p=>{
+    const ob=Array.isArray(p.obligaciones_gastos_vida)?p.obligaciones_gastos_vida[0]:p.obligaciones_gastos_vida,who=byId.get(ob?.personaje_id);
+    add({id:"obligacion-"+p.id,source:"PAGOS DE OBLIGACIONES",kind:"egreso",personId:ob?.personaje_id,person:personName(who),concept:"PAGO DE OBLIGACIÓN · "+(ob?.gasto_id||"SIN CLAVE"),detail:"PAGO APROBADO · "+(p.origen||""),amount:p.monto,when:p.pagado_en});
+   });
+   (er.data||[]).forEach(m=>{const origin=byId.get(m.origen_personaje_id),dest=byId.get(m.destino_personaje_id);add({id:"equipo-"+m.id,source:"EQUIPO",kind:"equipo",personId:m.origen_personaje_id,person:personName(origin),concept:(m.tipo||"OPERACIÓN").toUpperCase()+" · "+(m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO"),detail:personName(origin)+" → "+(m.destino_tipo==="baja"?"BAJA DEFINITIVA":m.destino_tipo==="npc"?"PNJ / COMERCIO":personName(dest))+(m.motivo?" · "+m.motivo:""),amount:m.monto,when:m.fecha});});
+   records.sort((a,b)=>new Date(b.when||0)-new Date(a.when||0));
+   $("dm-movements-count").textContent=String(records.length);
+   $("dm-movements-income").textContent=money(records.filter(r=>r.kind==="ingreso").reduce((n,r)=>n+r.amount,0));
+   $("dm-movements-expense").textContent=money(records.filter(r=>r.kind==="egreso").reduce((n,r)=>n+r.amount,0));
+   message.textContent="REGISTRO ACTUALIZADO · "+people.length+" PERSONAJES CONSULTADOS · "+records.length+" MOVIMIENTOS.";render();
+  }catch(e){message.textContent="NO SE PUDO CARGAR EL REGISTRO: "+(e.message||e);list.textContent="CONSULTA NO DISPONIBLE.";console.error(e);}
+ };
+ const render=()=>{
+  const q=search.value.trim().toLocaleLowerCase("es-MX"),t=type.value,c=character.value;
+  const rows=records.filter(r=>(!t||r.kind===t)&&(!c||r.personId===c)&&(!q||[r.person,r.concept,r.detail,r.source].join(" ").toLocaleLowerCase("es-MX").includes(q)));
+  list.replaceChildren();if(!rows.length){list.textContent="NO HAY MOVIMIENTOS QUE COINCIDAN CON LOS FILTROS.";return;}
+  rows.forEach(r=>{const row=document.createElement("article");row.className="item";const title=document.createElement("strong");title.textContent=r.person+" // "+r.concept;const detail=document.createElement("div");detail.className="item-info";detail.textContent=[date(r.when),r.kind==="equipo"?"OPERACIÓN DE EQUIPO":r.kind.toUpperCase(),money(r.amount),r.source,r.detail].filter(Boolean).join(" · ");row.append(title,detail);list.append(row);});
+  const footer=document.createElement("p");footer.className="item-info";footer.textContent="MOSTRANDO "+rows.length+" DE "+records.length+" REGISTROS.";list.append(footer);
+ };
+ [search,type,character].forEach(el=>el.addEventListener("input",render));$("dm-movements-refresh").addEventListener("click",load);load();
 })();
 </script>
 </body>

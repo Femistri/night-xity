@@ -772,6 +772,11 @@ header nav button:disabled {
     </div>
     <button id="dm-activate-living-cost-group" type="button">ACTIVAR SELECCIÓN Y COBRAR PRIMER CICLO</button>
     <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
+    <hr>
+    <h3>ADMINISTRAR SERVICIOS ACTIVOS // PAUSAR O CANCELAR</h3>
+    <p>Estas acciones son exclusivas del Arquitecto y afectan únicamente los cobros futuros. Pausar conserva la suscripción y permite reactivarla; cancelar termina la suscripción. Ninguna de las dos acciones elimina obligaciones, pagos ni historial.</p>
+    <div id="dm-living-cost-management" class="list">CARGANDO SUSCRIPCIONES...</div>
+    <div id="dm-living-cost-management-message" role="status" aria-live="polite"></div>
 </details>
 <details id="dm-equipment-panel" hidden>
     <summary>VENTAS, TRANSFERENCIAS Y BAJAS DE EQUIPO // ARQUITECTO</summary>
@@ -3299,6 +3304,95 @@ if (esDM) {
         mensajeGrupo.textContent = `${data.cantidad} activaciones registradas. Cargo total: ${Number(data.cargo_total).toLocaleString("es-MX")} CORPOS. Saldo: ${Number(data.saldo_actual).toLocaleString("es-MX")} CORPOS.`;
         setTimeout(() => location.reload(), 1200);
     });
+
+    // Administración DM de suscripciones: pausa, reactivación y cancelación.
+    const listaGestionCostos = document.getElementById("dm-living-cost-management");
+    const mensajeGestionCostos = document.getElementById("dm-living-cost-management-message");
+    const catalogoCostosDM = [
+        ...(gastosVida.gastos_obligatorios || []),
+        ...(gastosVida.gastos_opcionales || [])
+    ];
+    const nombreCostoDM = (suscripcion) => {
+        const gasto = catalogoCostosDM.find(item => item.id === suscripcion.gasto_id);
+        const vivienda = (viviendasCatalogo || []).find(item => item.id === suscripcion.gasto_id);
+        return gasto?.nombre || vivienda?.descripcion || suscripcion.gasto_id;
+    };
+    const pintarGestionCostosDM = () => {
+        listaGestionCostos.replaceChildren();
+        if (errorSuscripciones) {
+            listaGestionCostos.textContent = "No se pudieron consultar las suscripciones. Recarga la página.";
+            return;
+        }
+        const suscripciones = [...(suscripcionesEconomicas || [])];
+        if (!suscripciones.length) {
+            listaGestionCostos.textContent = "ESTE PERSONAJE NO TIENE SERVICIOS NI VIVIENDA REGISTRADOS.";
+            return;
+        }
+        suscripciones.sort((a, b) => a.gasto_id.localeCompare(b.gasto_id, "es"));
+        suscripciones.forEach(suscripcion => {
+            const tarjeta = document.createElement("div");
+            tarjeta.className = "item";
+            const titulo = document.createElement("div");
+            titulo.className = "item-name";
+            titulo.textContent = nombreCostoDM(suscripcion);
+            const info = document.createElement("div");
+            info.className = "item-info";
+            const estado = String(suscripcion.estado || "desconocido").toUpperCase();
+            info.textContent = `ESTADO: ${estado} · COSTO: ${Number(suscripcion.costo || 0).toLocaleString("es-MX")} CORPOS · FRECUENCIA: ${suscripcion.frecuencia || "NO INDICADA"}`;
+            if (suscripcion.proximo_cobro && suscripcion.estado === "activa") {
+                info.textContent += " · PRÓXIMO COBRO: " + new Date(suscripcion.proximo_cobro).toLocaleString("es-MX", { timeZone: "America/Cancun" });
+            }
+            tarjeta.append(titulo, info);
+            const acciones = document.createElement("div");
+            acciones.className = "actions";
+            const crearBoton = (texto, accion, confirmacion) => {
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.textContent = texto;
+                boton.addEventListener("click", async () => {
+                    if (!window.confirm(confirmacion)) return;
+                    acciones.querySelectorAll("button").forEach(item => item.disabled = true);
+                    mensajeGestionCostos.textContent = `${texto}…`;
+                    const { data, error } = await supabaseClient.rpc(accion.rpc, accion.args);
+                    if (error || data?.exito === false) {
+                        mensajeGestionCostos.textContent = "No se completó la operación: " + (error?.message || data?.mensaje || "Supabase no confirmó el cambio.");
+                        acciones.querySelectorAll("button").forEach(item => item.disabled = false);
+                        return;
+                    }
+                    mensajeGestionCostos.textContent = data?.mensaje || `${texto}: operación registrada.`;
+                    setTimeout(() => location.reload(), 900);
+                });
+                acciones.append(boton);
+            };
+            if (suscripcion.estado === "activa") {
+                crearBoton("PAUSAR COBRO", {
+                    rpc: "pausar_gasto_vida_dm",
+                    args: { p_suscripcion_id: suscripcion.id, p_motivo: "Pausa solicitada desde consola del Arquitecto." }
+                }, `¿Pausar ${nombreCostoDM(suscripcion)}? Se detendrán los cobros futuros. Las obligaciones e historial existentes se conservarán.`);
+                crearBoton("CANCELAR SERVICIO", {
+                    rpc: "cancelar_gasto_vida_dm",
+                    args: { p_suscripcion_id: suscripcion.id, p_motivo: "Cancelación solicitada desde consola del Arquitecto." }
+                }, `¿Cancelar definitivamente ${nombreCostoDM(suscripcion)}? No habrá cobros futuros. Las obligaciones e historial existentes se conservarán.`);
+            } else if (suscripcion.estado === "suspendida") {
+                crearBoton("REACTIVAR Y LIQUIDAR DEUDA", {
+                    rpc: "reactivar_servicio_gasto",
+                    args: { p_suscripcion_id: suscripcion.id }
+                }, `¿Reactivar ${nombreCostoDM(suscripcion)}? La operación intentará liquidar la deuda pendiente y, si el saldo alcanza, programará el siguiente ciclo sin generar una nueva cuota.`);
+                crearBoton("CANCELAR SERVICIO", {
+                    rpc: "cancelar_gasto_vida_dm",
+                    args: { p_suscripcion_id: suscripcion.id, p_motivo: "Cancelación desde consola del Arquitecto." }
+                }, `¿Cancelar ${nombreCostoDM(suscripcion)}? Se conservarán las obligaciones y el historial.`);
+            } else {
+                const nota = document.createElement("span");
+                nota.className = "item-info";
+                nota.textContent = "SIN ACCIONES DISPONIBLES PARA ESTE ESTADO.";
+                acciones.append(nota);
+            }
+            tarjeta.append(acciones);
+            listaGestionCostos.append(tarjeta);
+        });
+    };
+    pintarGestionCostosDM();
 }
 
 if (esDM) {

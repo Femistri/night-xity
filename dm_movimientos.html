@@ -5365,7 +5365,7 @@ cargarDatosCitizenNet();
     supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,archivado_en,ficha").order("nombre_clave"),
     supabaseClient.from("movimientos_equipo").select("id,fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo").order("fecha",{ascending:false}).limit(1000),
     supabaseClient.from("pagos_dm").select("id,personaje_id,tipo,origen,monto,concepto,pagado_en").order("pagado_en",{ascending:false}).limit(1000),
-    supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado,origen,pagado_en,obligaciones_gastos_vida(personaje_id,gasto_id)").eq("estado","aprobado").order("pagado_en",{ascending:false}).limit(1000)
+    supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado,origen,pagado_en,obligaciones_gastos_vida(personaje_id,gasto_id,catalogo_gastos_vida(nombre,descripcion))").eq("estado","aprobado").order("pagado_en",{ascending:false}).limit(1000)
    ]);
    for(const r of [pr,er,pd,po])if(r.error)throw r.error;
    const people=pr.data||[],byId=new Map(people.map(p=>[p.id,p]));
@@ -5379,9 +5379,9 @@ cargarDatosCitizenNet();
    (pd.data||[]).forEach(p=>{if(paidIds.has(String(p.id)))return;const who=byId.get(p.personaje_id);add({id:"pago-"+p.id,source:"PAGOS DM",kind:"ingreso",personId:p.personaje_id,person:personName(who),concept:p.concepto||p.tipo||"PAGO",detail:"REGISTRO DE PAGO DM · "+(p.origen||""),amount:p.monto,when:p.pagado_en});});
    (po.data||[]).forEach(p=>{
     const ob=Array.isArray(p.obligaciones_gastos_vida)?p.obligaciones_gastos_vida[0]:p.obligaciones_gastos_vida,who=byId.get(ob?.personaje_id);
-    add({id:"obligacion-"+p.id,source:"PAGOS DE OBLIGACIONES",kind:"egreso",personId:ob?.personaje_id,person:personName(who),concept:"PAGO DE OBLIGACIÓN · "+(ob?.gasto_id||"SIN CLAVE"),detail:"PAGO APROBADO · "+(p.origen||""),amount:p.monto,when:p.pagado_en});
+    add({id:"obligacion-"+p.id,source:"PAGOS DE OBLIGACIONES",kind:"egreso",personId:ob?.personaje_id,person:personName(who),concept:"PAGO DE OBLIGACIÓN · "+(ob?.catalogo_gastos_vida?.descripcion||ob?.catalogo_gastos_vida?.nombre||ob?.gasto_id||"SIN CONCEPTO"),detail:"PAGO APROBADO · "+(p.origen||""),amount:p.monto,when:p.pagado_en});
    });
-   (er.data||[]).forEach(m=>{const origin=byId.get(m.origen_personaje_id),dest=byId.get(m.destino_personaje_id);add({id:"equipo-"+m.id,source:"EQUIPO",kind:"equipo",personId:m.origen_personaje_id,person:personName(origin),concept:(m.tipo||"OPERACIÓN").toUpperCase()+" · "+(m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO"),detail:personName(origin)+" → "+(m.destino_tipo==="baja"?"BAJA DEFINITIVA":m.destino_tipo==="npc"?"PNJ / COMERCIO":personName(dest))+(m.motivo?" · "+m.motivo:""),amount:m.monto,when:m.fecha});});
+   (er.data||[]).forEach(m=>{const origin=byId.get(m.origen_personaje_id),dest=byId.get(m.destino_personaje_id);add({id:"equipo-"+m.id,source:"EQUIPO",kind:"equipo",personId:m.origen_personaje_id,personIds:[m.origen_personaje_id,m.destino_personaje_id].filter(Boolean),person:personName(origin),concept:(m.tipo||"OPERACIÓN").toUpperCase()+" · "+(m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO"),detail:personName(origin)+" → "+(m.destino_tipo==="baja"?"BAJA DEFINITIVA":m.destino_tipo==="npc"?"PNJ / COMERCIO":personName(dest))+(m.motivo?" · "+m.motivo:""),amount:m.monto,when:m.fecha});});
    records.sort((a,b)=>new Date(b.when||0)-new Date(a.when||0));
    $("dm-movements-count").textContent=String(records.length);
    $("dm-movements-income").textContent=money(records.filter(r=>r.kind==="ingreso").reduce((n,r)=>n+r.amount,0));
@@ -5391,7 +5391,7 @@ cargarDatosCitizenNet();
  };
  const render=()=>{
   const q=search.value.trim().toLocaleLowerCase("es-MX"),t=type.value,c=character.value;
-  const rows=records.filter(r=>(!t||r.kind===t)&&(!c||r.personId===c)&&(!q||[r.person,r.concept,r.detail,r.source].join(" ").toLocaleLowerCase("es-MX").includes(q)));
+  const rows=records.filter(r=>(!t||r.kind===t)&&(!c||r.personId===c||r.personIds?.includes(c))&&(!q||[r.person,r.concept,r.detail,r.source].join(" ").toLocaleLowerCase("es-MX").includes(q)));
   list.replaceChildren();if(!rows.length){list.textContent="NO HAY MOVIMIENTOS QUE COINCIDAN CON LOS FILTROS.";return;}
   rows.forEach(r=>{const row=document.createElement("article");row.className="item";const title=document.createElement("strong");title.textContent=r.person+" // "+r.concept;const detail=document.createElement("div");detail.className="item-info";detail.textContent=[date(r.when),r.kind==="equipo"?"OPERACIÓN DE EQUIPO":r.kind.toUpperCase(),money(r.amount),r.source,r.detail].filter(Boolean).join(" · ");row.append(title,detail);list.append(row);});
   const footer=document.createElement("p");footer.className="item-info";footer.textContent="MOSTRANDO "+rows.length+" DE "+records.length+" REGISTROS.";list.append(footer);

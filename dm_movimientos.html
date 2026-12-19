@@ -601,9 +601,14 @@ header nav button:disabled {
 /* CONSOLA ARQUITECTO: conserva los módulos originales y oculta la ficha ciudadana. */
 #player-character-creation,#citizen-content{display:none!important}
 #dm-console{margin-bottom:18px}
-.dm-console-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin:18px 0}
+.dm-console-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:18px 0}
+.dm-console-menu button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:980px){.dm-console-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.dm-console-menu{grid-template-columns:1fr}}
 .dm-console-menu button{min-height:48px;padding:12px;border:1px solid #00ff9c;background:#101617;color:#00ff9c;text-align:left;letter-spacing:1px;cursor:pointer}
 .dm-console-menu button:hover,.dm-console-menu button.active{background:#00ff9c;color:#0b0d0e}
+#dm-open-housing-management{display:inline-block;margin-top:10px;min-height:40px;padding:9px 14px;border:1px solid #00ff9c;background:transparent;color:#00ff9c;letter-spacing:1px;cursor:pointer}
+#dm-open-housing-management:hover{background:#00ff9c;color:#0b0d0e}
 #dm-console-workspace>.panel,#dm-console-workspace>details{margin:14px 0;padding:22px;border:1px solid #444}
 #dm-console-workspace details[hidden],#dm-console-workspace section[hidden],#dm-console-workspace div[hidden]{display:none!important}
 #dm-console-workspace .details-close{margin-top:16px}
@@ -626,6 +631,7 @@ header nav button:disabled {
     <nav class="page-nav" id="citizen-session-nav" aria-label="Navegación principal">
         <a href="tienda.html">TIENDA</a>
         <a href="dm_movimientos.html" aria-current="page">ARQUITECTO</a>
+        <a href="citizen.html">CITIZEN</a>
         <a href="ficha.html">FICHA</a>
         <button id="citizen-logout" type="button">CERRAR SESIÓN</button>
     </nav>
@@ -641,14 +647,15 @@ header nav button:disabled {
  <p class="item-info">Selecciona una herramienta. Las operaciones conservan las funciones y validaciones originales de Citizen Net.</p>
  <div class="dm-console-menu">
   <button data-tool="dm-global-economy-panel">TABLERO Y SALDOS GLOBALES</button>
-  <button data-tool="citizen-obligations-section" data-obligation-view-target="overview">OBLIGACIONES, PENDIENTES Y MORA</button>
   <button data-tool="dm-global-economy-panel" data-focus-target="global-obligations">GESTIÓN GLOBAL DE OBLIGACIONES</button>
-  <button data-tool="citizen-obligations-section" data-obligation-view-target="requests">SOLICITUDES DE PAGO PENDIENTES</button>
-  <button data-tool="citizen-obligations-section" data-obligation-view-target="direct">REGISTRAR PAGO DIRECTO</button>
   <button data-tool="dm-character-management">GESTIÓN DE PERSONAJES Y PNJ</button>
   <button data-tool="dm-variable-requests-panel">BANDEJA GLOBAL DE GASTOS VARIABLES</button>
-  <button data-tool="dm-event-requests-panel">BANDEJA GLOBAL DE EVENTOS</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="overview">OBLIGACIONES, PENDIENTES Y MORA</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="requests">SOLICITUDES DE PAGO PENDIENTES</button>
+  <button data-tool="citizen-obligations-section" data-obligation-view-target="direct">REGISTRAR PAGO DIRECTO</button>
   <button data-tool="dm-living-costs-panel">ACTIVAR COSTOS DE VIDA</button>
+  <button data-tool="dm-event-requests-panel">BANDEJA GLOBAL DE EVENTOS</button>
+  <button data-tool="citizen-housing-section">GESTIÓN DE VIVIENDA</button>
   <button data-tool="dm-equipment-panel">VENTAS, TRANSFERENCIAS Y BAJAS DE EQUIPO</button>
   <button data-tool="dm-payroll-panel">PAGOS A JUGADORES</button>
   <button data-tool="dm-global-movements-console">REGISTRO GLOBAL DE MOVIMIENTOS</button>
@@ -760,7 +767,11 @@ header nav button:disabled {
     <div id="dm-event-message" role="status" aria-live="polite"></div>
 </details>
 <details id="dm-living-costs-panel" hidden>
-    <summary>ACTIVAR COSTOS DE VIDA // ARQUITECTO</summary>
+    <summary>ACTIVAR Y ADMINISTRAR COSTOS DE VIDA // ARQUITECTO</summary>
+    <p>Todos los servicios, viviendas y acciones de esta sección corresponden al personaje que selecciones aquí. Verifica su identidad antes de activar, pausar o cancelar cualquier costo.</p>
+    <label for="dm-living-cost-character-selector">PERSONAJE CUYOS COSTOS VAS A ADMINISTRAR</label>
+    <select id="dm-living-cost-character-selector" class="value"></select>
+    <div id="dm-living-cost-character-context" class="item-info" role="status" aria-live="polite"></div>
     <p>Selecciona varios servicios y, si el personaje aún no tiene vivienda, una primera vivienda. Se validará y cobrará todo en una sola operación; si el saldo no alcanza o alguna selección no es válida, no se activará ni cobrará nada.</p>
     <h3>SERVICIOS PERIÓDICOS</h3>
     <div id="dm-living-cost-options" class="list"></div>
@@ -769,12 +780,15 @@ header nav button:disabled {
         <p>Disponible solo si no hay vivienda activa o suspendida ni una solicitud pendiente. Se cobra el primer ciclo y se programa el siguiente.</p>
         <label for="dm-initial-housing-selector">VIVIENDA</label>
         <select id="dm-initial-housing-selector" class="value"></select>
+        <p id="dm-initial-housing-status" class="item-info" role="status" aria-live="polite"></p>
+        <button id="dm-open-housing-management" type="button">ABRIR GESTIÓN DE VIVIENDA Y SOLICITUDES</button>
     </div>
     <button id="dm-activate-living-cost-group" type="button">ACTIVAR SELECCIÓN Y COBRAR PRIMER CICLO</button>
     <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
     <hr>
-    <h3>ADMINISTRAR SERVICIOS ACTIVOS // PAUSAR O CANCELAR</h3>
-    <p>Estas acciones son exclusivas del Arquitecto y afectan únicamente los cobros futuros. Pausar conserva la suscripción y permite reactivarla; cancelar termina la suscripción. Ninguna de las dos acciones elimina obligaciones, pagos ni historial.</p>
+    <h3>ADMINISTRAR SERVICIOS // PAUSAR, REACTIVAR O CANCELAR</h3>
+    <p>La lista siguiente pertenece exclusivamente al personaje identificado arriba. Estas acciones afectan los cobros futuros; no eliminan obligaciones, pagos ni historial.</p>
+    <div id="dm-living-cost-management-owner" class="item-info"></div>
     <div id="dm-living-cost-management" class="list">CARGANDO SUSCRIPCIONES...</div>
     <div id="dm-living-cost-management-message" role="status" aria-live="polite"></div>
 </details>
@@ -3201,6 +3215,20 @@ if (esDM) {
     const panelViviendaInicial = document.getElementById("dm-initial-housing-panel");
     const botonGrupo = document.getElementById("dm-activate-living-cost-group");
     const mensajeGrupo = document.getElementById("dm-living-cost-message");
+    const selectorPersonajeCostos = document.getElementById("dm-living-cost-character-selector");
+    const contextoPersonajeCostos = document.getElementById("dm-living-cost-character-context");
+    const nombrePersonajeCostos = etiquetaPersonaje(personajeActivo);
+    selectorPersonajeCostos.replaceChildren();
+    personajesAsignados.forEach(personaje => {
+        selectorPersonajeCostos.add(new Option(etiquetaPersonaje(personaje), personaje.id));
+    });
+    selectorPersonajeCostos.value = personajeActivo.id;
+    contextoPersonajeCostos.textContent = `PERSONAJE ACTIVO: ${nombrePersonajeCostos} · TODAS LAS OPERACIONES DE ESTA SECCIÓN SE APLICAN A ESTA FICHA.`;
+    selectorPersonajeCostos.addEventListener("change", () => {
+        if (!selectorPersonajeCostos.value) return;
+        localStorage.setItem(clavePersonajeActivo, selectorPersonajeCostos.value);
+        location.reload();
+    });
     panelCostosDM.hidden = false;
 
     const gastosPeriodicosDM = [
@@ -3258,12 +3286,29 @@ if (esDM) {
     if (errorSuscripciones || errorSolicitudesPropias) {
         panelViviendaInicial.querySelector("p").textContent = "No se pudo verificar el estado de vivienda; no se podrá incluir en el cobro grupal.";
     } else if (yaTieneViviendaActiva) {
-        panelViviendaInicial.querySelector("p").textContent = "Ya tiene vivienda activa. Para mudarse, resuelve una solicitud de cambio de vivienda.";
+        panelViviendaInicial.querySelector("p").textContent = "Este personaje ya tiene vivienda activa. Para consultar sus datos, solicitar un cambio o revisar solicitudes, abre Gestión de vivienda.";
     } else if (tieneViviendaSuspendida) {
-        panelViviendaInicial.querySelector("p").textContent = "Tiene vivienda suspendida; resuelve primero el saldo pendiente.";
+        panelViviendaInicial.querySelector("p").textContent = "Este personaje tiene vivienda suspendida. Revisa su obligación y la opción de reactivación en la administración de servicios.";
     } else if (tieneSolicitudViviendaPendiente) {
-        panelViviendaInicial.querySelector("p").textContent = "Tiene solicitud de vivienda pendiente; resuélvela primero.";
+        panelViviendaInicial.querySelector("p").textContent = "Este personaje tiene una solicitud de vivienda pendiente. Ábrela en Gestión de vivienda para revisarla.";
     }
+    const estadoViviendaInicial = document.getElementById("dm-initial-housing-status");
+    if (estadoViviendaInicial) {
+        const viviendaActual = suscripcionesVivienda.find(item => item.estado === "activa" || item.estado === "suspendida");
+        if (viviendaActual) {
+            const nombreActual = (viviendasCatalogo || []).find(item => item.id === viviendaActual.gasto_id)?.descripcion || viviendaActual.gasto_id;
+            estadoViviendaInicial.textContent = `VIVIENDA DE ${nombrePersonajeCostos}: ${nombreActual} · ESTADO: ${viviendaActual.estado.toUpperCase()} · COSTO: ${Number(viviendaActual.costo || 0).toLocaleString("es-MX")} CORPOS.`;
+        } else if (tieneSolicitudViviendaPendiente) {
+            estadoViviendaInicial.textContent = `PERSONAJE: ${nombrePersonajeCostos} · TIENE UNA SOLICITUD DE VIVIENDA PENDIENTE.`;
+        } else {
+            estadoViviendaInicial.textContent = `PERSONAJE: ${nombrePersonajeCostos} · NO TIENE VIVIENDA ACTIVA O SUSPENDIDA.`;
+        }
+    }
+    const botonAbrirVivienda = document.getElementById("dm-open-housing-management");
+    botonAbrirVivienda?.addEventListener("click", () => {
+        const botonHerramientaVivienda = document.querySelector('[data-tool="citizen-housing-section"]');
+        botonHerramientaVivienda?.click();
+    });
 
     botonGrupo.disabled = !!errorSuscripciones || !opcionesDisponiblesDM.length && !puedeAsignarViviendaInicial;
     botonGrupo.addEventListener("click", async () => {
@@ -3317,6 +3362,8 @@ if (esDM) {
         const vivienda = (viviendasCatalogo || []).find(item => item.id === suscripcion.gasto_id);
         return gasto?.nombre || vivienda?.descripcion || suscripcion.gasto_id;
     };
+    const propietarioGestionCostos = document.getElementById("dm-living-cost-management-owner");
+    propietarioGestionCostos.textContent = `SERVICIOS REGISTRADOS PARA: ${nombrePersonajeCostos} · ID DE FICHA: ${personajeActivo.id}`;
     const pintarGestionCostosDM = () => {
         listaGestionCostos.replaceChildren();
         if (errorSuscripciones) {
@@ -3338,7 +3385,8 @@ if (esDM) {
             const info = document.createElement("div");
             info.className = "item-info";
             const estado = String(suscripcion.estado || "desconocido").toUpperCase();
-            info.textContent = `ESTADO: ${estado} · COSTO: ${Number(suscripcion.costo || 0).toLocaleString("es-MX")} CORPOS · FRECUENCIA: ${suscripcion.frecuencia || "NO INDICADA"}`;
+            const categoriaCosto = String(suscripcion.gasto_id || "").startsWith("VIV-") ? "VIVIENDA" : "SERVICIO";
+            info.textContent = `PERSONAJE: ${nombrePersonajeCostos} · ${categoriaCosto} · ESTADO: ${estado} · COSTO: ${Number(suscripcion.costo || 0).toLocaleString("es-MX")} CORPOS · FRECUENCIA: ${suscripcion.frecuencia || (categoriaCosto === "VIVIENDA" ? "42 DÍAS" : "NO INDICADA")}`;
             if (suscripcion.proximo_cobro && suscripcion.estado === "activa") {
                 info.textContent += " · PRÓXIMO COBRO: " + new Date(suscripcion.proximo_cobro).toLocaleString("es-MX", { timeZone: "America/Cancun" });
             }

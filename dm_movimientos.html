@@ -1552,11 +1552,22 @@ if (esDM) {
     const listaMovimientos = document.getElementById("dm-global-movements-list");
     const avisoGlobal = document.getElementById("dm-global-economy-message");
     try {
-        // Se usa el saldo persistido en la ficha, igual que el panel individual.
-        // _saldo_personaje es una función interna sin EXECUTE para authenticated.
+        // Mismo criterio que Citizen: saldo inicial + ingresos - egresos del historial persistido.
+        const calcularSaldoOficial = personaje => {
+            const economia = personaje.ficha?.economia || {};
+            const saldoInicial = Number(economia.saldo_inicial || 0);
+            const movimientos = Array.isArray(economia.movimientos) ? economia.movimientos : [];
+            return movimientos.reduce((saldo, movimiento) => {
+                const monto = Number(movimiento?.monto || 0);
+                if (!Number.isFinite(monto)) return saldo;
+                if (String(movimiento?.tipo || "").toLowerCase() === "ingreso") return saldo + monto;
+                if (String(movimiento?.tipo || "").toLowerCase() === "egreso") return saldo - monto;
+                return saldo;
+            }, saldoInicial);
+        };
         const saldosResultados = personajesAsignados.map(personaje => ({
             personaje,
-            saldo: Number(personaje.ficha?.economia?.saldo_actual ?? personaje.ficha?.economia?.saldo_inicial ?? 0)
+            saldo: calcularSaldoOficial(personaje)
         }));
         saldosResultados.sort((a, b) => a.saldo - b.saldo);
         document.getElementById("dm-global-character-count").textContent = String(saldosResultados.length);
@@ -5543,3 +5554,4 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+

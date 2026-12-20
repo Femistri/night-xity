@@ -614,20 +614,6 @@ header nav button:disabled {
 #dm-console-workspace .details-close{margin-top:16px}
 @media(max-width:640px){.dm-console-menu{grid-template-columns:1fr}#dm-console-workspace>.panel,#dm-console-workspace>details{padding:14px}}
 
-
-
-#dm-console-context {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    margin: 0 0 12px;
-    padding: 10px 14px;
-    border: 1px solid #00ff9c;
-    background: #0b0d0e;
-    color: #00ff9c;
-    font-size: 12px;
-    letter-spacing: 1px;
-}
 </style>
 
 </head>
@@ -676,7 +662,7 @@ header nav button:disabled {
  </div>
  <div id="dm-console-status" class="item-info" role="status">INICIA SESIÓN COMO ARQUITECTO.</div>
 </section>
-<div id="dm-console-context" class="item-info" role="status" aria-live="polite">SELECCIONA UNA HERRAMIENTA PARA VER SU ALCANCE Y PERSONAJE.</div>
+<div id="dm-console-context" class="item-info" role="status" aria-live="polite"><span id="dm-console-scope">ALCANCE GLOBAL // TODOS LOS PERSONAJES.</span><label class="dm-console-character-label" for="citizen-selector">PERSONAJE ACTIVO</label></div>
 <div id="dm-console-workspace"></div>
 <section class="panel" id="dm-global-movements-console" hidden>
  <h2>REGISTRO GLOBAL DE MOVIMIENTOS</h2>
@@ -5511,57 +5497,42 @@ renderFobias();
 
         const aviso = document.createElement("p");
         aviso.className = "item-info";
-        aviso.setAttribute("role", "alert// Consola DM: reubica nodos originales y comunica el alcance de cada herramienta.
+        aviso.setAttribute("role", "alert");
+        aviso.textContent = `Citizen Net no pudo cargar: ${error.message}`;
+        document.querySelector("main")?.prepend(aviso);
+    }
+}
+
+
+// Consola DM: conserva funciones originales y enlaza los módulos.
 (() => {
  const workspace=document.getElementById("dm-console-workspace");
+ if(!workspace)return;
  const ids=["dm-global-movements-console","dm-global-economy-panel","dm-character-gate","dm-character-management","dm-variable-requests-panel","dm-event-requests-panel","dm-living-costs-panel","dm-equipment-panel","dm-payroll-panel","citizen-housing-section","citizen-obligations-section"];
  ids.forEach(id=>{const node=document.getElementById(id);if(node)workspace.appendChild(node);});
  const status=document.getElementById("dm-console-status");
+ const scope=document.getElementById("dm-console-scope");
+ const identitySelector=document.getElementById("citizen-selector");
  const context=document.getElementById("dm-console-context");
- const personajeActivoVisible=()=>{
-  const selector=document.getElementById("citizen-selector");
-  const option=selector?.selectedOptions?.[0];
-  return option?.value?option.textContent.trim():"PERSONAJE NO IDENTIFICADO";
- };
- const actualizarContexto=(targetId,obligationView)=>{
-  if(!context)return;
-  const personaje=personajeActivoVisible();
-  if(targetId==="dm-living-costs-panel"){
-   context.textContent="COSTOS DE VIDA DEL PERSONAJE: "+personaje+".";
-  }else if(targetId==="citizen-housing-section"){
-   context.textContent="VIVIENDA INDIVIDUAL: "+personaje+". LAS SOLICITUDES DEL ARQUITECTO EN ESTA SECCIÓN SON GLOBALES.";
-  }else if(targetId==="dm-equipment-panel"){
-   context.textContent="EQUIPO DEL PERSONAJE PROPIETARIO: "+personaje+".";
-  }else if(targetId==="citizen-obligations-section"&&obligationView==="overview"){
-   context.textContent="OBLIGACIONES DEL PERSONAJE: "+personaje+".";
-  }else if(targetId==="citizen-obligations-section"&&obligationView==="requests"){
-   context.textContent="SOLICITUDES DE PAGO PENDIENTES // ALCANCE GLOBAL: TODOS LOS PERSONAJES.";
-  }else if(targetId==="citizen-obligations-section"&&obligationView==="direct"){
-   context.textContent="PAGO DIRECTO // ALCANCE GLOBAL. EL SELECTOR INDICA EL PERSONAJE Y LA OBLIGACIÓN AFECTADOS.";
-  }else if(targetId==="dm-payroll-panel"){
-   context.textContent="PAGOS A JUGADORES // EL PERSONAJE AFECTADO SE INDICA EN EL SELECTOR DEL MÓDULO.";
-  }else{
-   context.textContent="ALCANCE GLOBAL: TODOS LOS PERSONAJES.";
-  }
- };
+ if(context&&identitySelector){const label=context.querySelector(".dm-console-character-label");if(label)label.after(identitySelector);identitySelector.setAttribute("aria-label","Personaje activo de la consola DM");}
+ const who=()=>identitySelector?.selectedOptions?.[0]?.textContent.trim()||"PERSONAJE NO IDENTIFICADO";
  document.querySelectorAll("[data-tool]").forEach(button=>button.addEventListener("click",()=>{
-  const target=document.getElementById(button.dataset.tool);
-  if(!target)return;
-  const obligationView=button.dataset.obligationViewTarget||"overview";
-  workspace.querySelectorAll(":scope > *").forEach(node=>{node.hidden=node!==target;});
+  const target=document.getElementById(button.dataset.tool);if(!target)return;
+  const view=button.dataset.obligationViewTarget||"overview";
+  workspace.querySelectorAll(":scope > *").forEach(node=>node.hidden=node!==target);
   if(target.tagName==="DETAILS")target.open=true;
-  if(target.id==="citizen-obligations-section"){
-   target.open=true;
-   target.querySelectorAll("[data-obligation-view]").forEach(node=>{node.hidden=node.dataset.obligationView!==obligationView;});
+  if(target.id==="citizen-obligations-section"){target.open=true;target.querySelectorAll("[data-obligation-view]").forEach(node=>node.hidden=node.dataset.obligationView!==view);}
+  if(button.dataset.focusTarget==="global-obligations")target.querySelectorAll("details").forEach(node=>node.open=!!node.querySelector("#dm-global-obligations-list"));
+  document.querySelectorAll("[data-tool]").forEach(item=>item.classList.toggle("active",item===button));
+  if(scope){
+   if(target.id==="dm-living-costs-panel"||target.id==="dm-equipment-panel"||target.id==="citizen-housing-section")scope.textContent="PERSONAJE ACTIVO // "+who()+".";
+   else if(target.id==="citizen-obligations-section"&&view==="direct")scope.textContent="PAGO DIRECTO // ALCANCE GLOBAL. EL FORMULARIO INDICA PERSONAJE Y OBLIGACIÓN.";
+   else if(target.id==="citizen-obligations-section"&&view==="requests")scope.textContent="SOLICITUDES DE PAGO PENDIENTES // ALCANCE GLOBAL.";
+   else scope.textContent="ALCANCE DEL MÓDULO SELECCIONADO.";
   }
-  if(button.dataset.focusTarget==="global-obligations")target.querySelectorAll("details").forEach(node=>{node.open=!!node.querySelector("#dm-global-obligations-list");});
-  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b===button));
-  actualizarContexto(target.id,obligationView);
   target.scrollIntoView({behavior:"smooth",block:"start"});
  }));
- const observer=new MutationObserver(()=>{const dm=document.getElementById("dm-access-label");if(dm&&!dm.hidden){status.textContent="SESIÓN DE ARQUITECTO VERIFICADA."; }});
- observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden"]});
-})();tContent="SESIÓN DE ARQUITECTO VERIFICADA.";}});
+ const observer=new MutationObserver(()=>{const dm=document.getElementById("dm-access-label");if(dm&&!dm.hidden&&status)status.textContent="SESIÓN DE ARQUITECTO VERIFICADA.";});
  observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden"]});
 })();
 
@@ -5648,7 +5619,6 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
-
 
 
 

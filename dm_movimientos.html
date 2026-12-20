@@ -5542,7 +5542,12 @@ cargarDatosCitizenNet();
             close.type = "button";
             close.className = "details-close";
             close.textContent = "▲ CERRAR MENÚ";
-            close.addEventListener("click", () => { details.open = false; details.querySelector("summary")?.focus({ preventScroll: true }); });
+            close.addEventListener("click", () => {
+                details.open = false;
+                const summary = details.querySelector("summary");
+                summary?.focus({ preventScroll: true });
+                summary?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
             details.append(close);
         } else if (rows <= 15 && button) button.remove();
     });
@@ -5606,5 +5611,6 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+
 
 

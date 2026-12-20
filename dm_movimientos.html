@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 
@@ -621,7 +622,7 @@ header nav button:disabled {
 #dm-direct-charge-panel select,#dm-direct-charge-panel input{display:block;width:min(100%,560px);min-height:38px;margin-bottom:10px}
 #dm-direct-charge-panel button,#dm-jump-to-cost-management{min-height:40px;margin:8px 8px 4px 0;padding:9px 14px;border:1px solid #00ff9c;background:transparent;color:#00ff9c;cursor:pointer}
 #dm-direct-charge-panel button:hover,#dm-jump-to-cost-management:hover{background:#00ff9c;color:#0b0d0e}
-</style>
+        #dm-living-costs-panel .dm-living-cost-action { margin: 30px 0 22px; padding: 20px; border: 1px solid #00ff9c; background: rgba(0,255,156,.07); }        #dm-activate-living-cost-group { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:14px 22px; border:2px solid #00ff9c; background:#00ff9c; color:#07100c; font:700 14px Arial,Helvetica,sans-serif; letter-spacing:1px; line-height:1.3; text-align:center; text-transform:uppercase; cursor:pointer; }        #dm-activate-living-cost-group:hover, #dm-activate-living-cost-group:focus-visible { background:#baffdf; outline:3px solid rgba(0,255,156,.35); outline-offset:3px; }        #dm-activate-living-cost-group:disabled { opacity:.55; cursor:not-allowed; }        #dm-living-costs-panel .dm-living-cost-action p { margin:12px 0 0; color:#b5c2bc; font-size:13px; line-height:1.5; }    </style>
 
 </head>
 
@@ -791,9 +792,9 @@ header nav button:disabled {
         <label for="dm-initial-housing-selector">VIVIENDA</label>
         <select id="dm-initial-housing-selector" class="value"></select>
         <p id="dm-initial-housing-status" class="item-info" role="status" aria-live="polite"></p>
-        <button id="dm-open-housing-management" type="button">ABRIR GESTIÓN DE VIVIENDA Y SOLICITUDES</button>
+        
     </div>
-    <button id="dm-activate-living-cost-group" type="button">ACTIVAR SELECCIÓN Y COBRAR PRIMER CICLO</button>
+    <div class="dm-living-cost-action"><button id="dm-activate-living-cost-group" type="button">ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS</button><p>Se aplicará a los servicios seleccionados y a la vivienda elegida. Verás el resumen antes de confirmar el primer cobro.</p></div>
     <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
     <section id="dm-direct-charge-panel" class="item">
         <h3>CARGOS ÚNICOS DIRECTOS // VARIABLES Y EVENTOS</h3>

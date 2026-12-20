@@ -614,6 +614,13 @@ header nav button:disabled {
 #dm-console-workspace .details-close{margin-top:16px}
 @media(max-width:640px){.dm-console-menu{grid-template-columns:1fr}#dm-console-workspace>.panel,#dm-console-workspace>details{padding:14px}}
 
+
+.dm-citizen-mirror-character{margin:14px 0 10px;padding:11px 14px;border:1px solid #00ff9c;background:#101617;color:#00ff9c;font-size:12px;font-weight:700;letter-spacing:1px;overflow-wrap:anywhere}
+#dm-direct-charge-panel{margin:18px 0;padding:14px;border:1px solid #444}
+#dm-direct-charge-panel label{display:block;margin:12px 0 5px;color:#999;font-size:12px;letter-spacing:1px}
+#dm-direct-charge-panel select,#dm-direct-charge-panel input{display:block;width:min(100%,560px);min-height:38px;margin-bottom:10px}
+#dm-direct-charge-panel button,#dm-jump-to-cost-management{min-height:40px;margin:8px 8px 4px 0;padding:9px 14px;border:1px solid #00ff9c;background:transparent;color:#00ff9c;cursor:pointer}
+#dm-direct-charge-panel button:hover,#dm-jump-to-cost-management:hover{background:#00ff9c;color:#0b0d0e}
 </style>
 
 </head>
@@ -664,7 +671,8 @@ header nav button:disabled {
 </section>
 <div id="dm-console-context" class="item-info" role="status" aria-live="polite"><span id="dm-console-scope">ALCANCE GLOBAL // TODOS LOS PERSONAJES.</span><label class="dm-console-character-label" for="citizen-selector">PERSONAJE ACTIVO</label></div>
 <div id="dm-console-workspace"></div>
-<section class="panel" id="dm-global-movements-console" hidden>
+<div id="dm-citizen-mirror-character" class="dm-citizen-mirror-character">ESPEJO CITIZEN // PERSONAJE: CARGANDO…</div>
+<section class="panel" id="dm-global-movements-console hidden>
  <h2>REGISTRO GLOBAL DE MOVIMIENTOS</h2>
  <p class="item-info">Libro consolidado de movimientos económicos y operaciones de equipo. Incluye personajes activos y archivados. Solo lectura.</p>
  <div class="data">
@@ -774,7 +782,8 @@ header nav button:disabled {
     <select id="dm-living-cost-character-selector" class="value"></select>
     <div id="dm-living-cost-character-context" class="item-info" role="status" aria-live="polite"></div>
     <p>Selecciona varios servicios y, si el personaje aún no tiene vivienda, una primera vivienda. Se validará y cobrará todo en una sola operación; si el saldo no alcanza o alguna selección no es válida, no se activará ni cobrará nada.</p>
-    <h3>SERVICIOS PERIÓDICOS</h3>
+    <h3>SERVICIOS PERIÓDICOS // OBLIGATORIOS Y OPCIONALES</h3>
+    <p class="item-info">Se muestran los servicios periódicos del catálogo que aún no están suscritos por este personaje. Los servicios ya activos se administran más abajo.</p>
     <div id="dm-living-cost-options" class="list"></div>
     <div id="dm-initial-housing-panel" class="item" hidden>
         <h3>PRIMERA VIVIENDA // ARQUITECTO (OPCIONAL)</h3>
@@ -786,8 +795,19 @@ header nav button:disabled {
     </div>
     <button id="dm-activate-living-cost-group" type="button">ACTIVAR SELECCIÓN Y COBRAR PRIMER CICLO</button>
     <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
+    <section id="dm-direct-charge-panel" class="item">
+        <h3>CARGOS ÚNICOS DIRECTOS // VARIABLES Y EVENTOS</h3>
+        <p>El Arquitecto puede registrar un cargo sin solicitud previa. Quedará marcado en el historial como iniciado por DM. Los eventos conservan el flujo vigente de evento.</p>
+        <label for="dm-direct-charge-select">CONCEPTO VARIABLE O EVENTO</label>
+        <select id="dm-direct-charge-select" class="value"><option value="">ELIGE UN CONCEPTO</option></select>
+        <label for="dm-direct-charge-amount">IMPORTE EN CORPOS</label>
+        <input id="dm-direct-charge-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE VARIABLE">
+        <button id="dm-direct-charge-submit" type="button">REGISTRAR CARGO DIRECTO</button>
+        <div id="dm-direct-charge-message" class="item-info" role="status" aria-live="polite"></div>
+    </section>
+    <button id="dm-jump-to-cost-management" type="button">IR A SERVICIOS ACTIVOS // PAUSAR O CANCELAR</button>
     <hr>
-    <h3>ADMINISTRAR SERVICIOS // PAUSAR, REACTIVAR O CANCELAR</h3>
+    <h3 id="dm-living-cost-management-title">ADMINISTRAR SERVICIOS // PAUSAR, REACTIVAR O CANCELAR</h3>
     <p>La lista siguiente pertenece exclusivamente al personaje identificado arriba. Estas acciones afectan los cobros futuros; no eliminan obligaciones, pagos ni historial.</p>
     <div id="dm-living-cost-management-owner" class="item-info"></div>
     <div id="dm-living-cost-management" class="list">CARGANDO SUSCRIPCIONES...</div>
@@ -1068,10 +1088,12 @@ header nav button:disabled {
                         <select id="dm-obligation-select" class="value">
                             <option value="">ELIGE UNA OBLIGACIÓN</option>
                         </select>
-                        <div id="dm-obligation-context" class="item-info" role="status" aria-live="polite">ELIGE UNA OBLIGACIÓN PARA VER EL PERSONAJE Y SU SALDO.</div>
+                        <div id="dm-obligation-context" class="item-info" role="status" aria-live="polite">ELIGE UNA OBLIGACIÓN PARA VER EL PERSONAJE, LA DEUDA Y EL SALDO DISPONIBLE.</div>
+                        <p class="item-info">El pago se descuenta del saldo del personaje que debe la obligación. “Cargar saldo pendiente” indica la deuda total; si el saldo disponible no alcanza, usa “Cargar máximo disponible” para abonar.</p>
                         <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
                         <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" value="0" placeholder="IMPORTE A ABONAR">
-                        <button id="dm-obligation-fill-full" type="button">USAR SALDO COMPLETO</button>
+                        <button id="dm-obligation-fill-full" type="button">CARGAR SALDO PENDIENTE</button>
+                        <button id="dm-obligation-fill-available" type="button">CARGAR MÁXIMO DISPONIBLE</button>
                         <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
                         </div>
                     </div>
@@ -1994,6 +2016,14 @@ if (!Array.isArray(catalogo.items)) catalogo.items = [];
 const personajeActivo =
     personajesAsignados.find(personaje => personaje.id === personajeGuardado)
     || personajesAsignados[0];
+const mirrorIdentity = document.getElementById("dm-citizen-mirror-character");
+if (mirrorIdentity) {
+    const personajeDM = personajeActivo?.nombre_jugador && personajeActivo.nombre_jugador !== personajeActivo.nombre_clave
+        ? personajeActivo.nombre_jugador + " // " + personajeActivo.nombre_clave
+        : (personajeActivo?.nombre_clave || "PERSONAJE NO IDENTIFICADO");
+    mirrorIdentity.textContent = "ESPEJO CITIZEN // PERSONAJE: " + personajeDM + " // ID: " + (personajeActivo?.id || "SIN ID");
+}
+
 
 // La clase se muestra desde el registro principal del personaje, sin esperar
 // a que terminen las consultas secundarias de Citizen.
@@ -2429,6 +2459,17 @@ if (esDM) {
     const personajesGlobalesMap = new Map((personajesAsignados || []).map(personaje => [personaje.id, personaje]));
 
     const importeDirectoDM = document.getElementById("dm-obligation-amount");
+    const saldoDisponibleDePersonaje = personaje => {
+        const economia = personaje?.ficha?.economia || {};
+        const movimientos = Array.isArray(economia.movimientos) ? economia.movimientos : [];
+        return movimientos.reduce((saldo, movimiento) => {
+            const monto = Number(movimiento?.monto || 0);
+            if (!Number.isFinite(monto)) return saldo;
+            if (String(movimiento?.tipo || "").toLowerCase() === "ingreso") return saldo + monto;
+            if (String(movimiento?.tipo || "").toLowerCase() === "egreso") return saldo - monto;
+            return saldo;
+        }, Number(economia.saldo_inicial || 0));
+    };
     const contextoPagoDirectoDM = document.getElementById("dm-obligation-context");
     const nombrePersonajeObligacion = personaje => {
         if (!personaje) return "PERSONAJE NO ENCONTRADO";
@@ -2454,7 +2495,8 @@ if (esDM) {
         }
         const personaje = personajesGlobalesMap.get(obligacion.personaje_id);
         const saldo = saldoGlobal(obligacion);
-        contextoPagoDirectoDM.textContent = `PERSONAJE AFECTADO: ${nombrePersonajeObligacion(personaje)} · OBLIGACIÓN: ${nombreVivienda(obligacion.gasto_id)} · SALDO PENDIENTE: ${formatoCorpos(saldo)}`;
+        const disponible = saldoDisponibleDePersonaje(personaje);
+        contextoPagoDirectoDM.textContent = `PERSONAJE QUE DEBE: ${nombrePersonajeObligacion(personaje)} · OBLIGACIÓN: ${nombreVivienda(obligacion.gasto_id)} · DEUDA: ${formatoCorpos(saldo)} · SALDO DISPONIBLE DEL PERSONAJE: ${formatoCorpos(disponible)}${disponible < saldo ? " · NO ALCANZA PARA LIQUIDAR; PUEDES ABONAR HASTA " + formatoCorpos(Math.max(0, disponible)) : ""}`;
         return saldo;
     };
     selectorDM.addEventListener("change", () => {
@@ -2468,6 +2510,28 @@ if (esDM) {
             return;
         }
         importeDirectoDM.value = saldo.toFixed(2);
+        const obligacion = obligacionesGlobalesMap.get(selectorDM.value);
+        const personaje = personajesGlobalesMap.get(obligacion?.personaje_id);
+        const disponible = saldoDisponibleDePersonaje(personaje);
+        mensajeObligaciones.textContent = disponible < saldo
+            ? "CARGADO EL TOTAL ADEUDADO (" + formatoCorpos(saldo) + "). EL PERSONAJE SOLO TIENE " + formatoCorpos(Math.max(0, disponible)) + "; USA CARGAR MÁXIMO DISPONIBLE PARA HACER UN ABONO."
+            : "CARGADO EL TOTAL ADEUDADO: " + formatoCorpos(saldo) + ".";
+        importeDirectoDM.focus();
+    });
+    document.getElementById("dm-obligation-fill-available").addEventListener("click", () => {
+        const saldo = actualizarContextoPagoDirecto();
+        if (saldo === null) {
+            mensajeObligaciones.textContent = "ELIGE UNA OBLIGACIÓN ANTES DE CARGAR UN ABONO.";
+            return;
+        }
+        const obligacion = obligacionesGlobalesMap.get(selectorDM.value);
+        const personaje = personajesGlobalesMap.get(obligacion?.personaje_id);
+        const disponible = Math.max(0, saldoDisponibleDePersonaje(personaje));
+        const abono = Math.min(saldo, disponible);
+        importeDirectoDM.value = abono.toFixed(2);
+        mensajeObligaciones.textContent = abono > 0
+            ? "ABONO MÁXIMO CARGADO: " + formatoCorpos(abono) + "."
+            : "EL PERSONAJE NO TIENE SALDO DISPONIBLE PARA ABONAR.";
         importeDirectoDM.focus();
     });
     actualizarContextoPagoDirecto();
@@ -2476,7 +2540,7 @@ if (esDM) {
     if (erroresGlobales) {
         panelSolicitudesPagoDM.textContent = "NO SE PUDIERON CARGAR LAS SOLICITUDES GLOBALES DE PAGO.";
     } else if (!solicitudesGlobales.length) {
-        panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES DE PAGO PENDIENTES.";
+        panelSolicitudesPagoDM.textContent = "NO HAY SOLICITUDES ENVIADAS POR LOS JUGADORES. ESTA BANDEJA SOLO MUESTRA PEDIDOS DE PAGO PARA DEUDAS EXISTENTES; LAS DEUDAS SE CONSULTAN EN OBLIGACIONES, PENDIENTES Y MORA.";
     } else {
         const idsSolicitantes = [...new Set(solicitudesGlobales.map(pago => pago.solicitado_por).filter(Boolean))];
         const [asignacionesSolicitantesResult, perfilesSolicitantesResult] = idsSolicitantes.length
@@ -3313,7 +3377,7 @@ if (esDM) {
         const suspendidos = gastosPeriodicosDM.some(gasto => estadosPorGastoDM.get(gasto.id) === "suspendida");
         opcionesEl.textContent = suspendidos
             ? "No hay servicios nuevos. Los suspendidos deben reactivarse por separado para liquidar su deuda."
-            : "No hay servicios periódicos pendientes de activar.";
+            : "No hay servicios periódicos nuevos por activar. Los obligatorios y opcionales activos se muestran en la lista de administración inferior.";
     } else {
         opcionesDisponiblesDM.forEach(gasto => {
             const frecuencia = gasto.frecuencia === "mensual" ? "42 DÍAS" : "DIARIO";
@@ -3426,6 +3490,58 @@ if (esDM) {
         const vivienda = (viviendasCatalogo || []).find(item => item.id === suscripcion.gasto_id);
         return gasto?.nombre || vivienda?.descripcion || suscripcion.gasto_id;
     };
+    const selectorCargoDirecto = document.getElementById("dm-direct-charge-select");
+    const importeCargoDirecto = document.getElementById("dm-direct-charge-amount");
+    const botonCargoDirecto = document.getElementById("dm-direct-charge-submit");
+    const mensajeCargoDirecto = document.getElementById("dm-direct-charge-message");
+    const conceptosUnicosDM = (gastosVida.variables || []).filter(item => ["variable", "evento"].includes(item.tipo));
+    selectorCargoDirecto.replaceChildren(new Option("ELIGE UN CONCEPTO", ""));
+    conceptosUnicosDM.forEach(item => {
+        const tipo = item.tipo === "evento" ? "EVENTO" : "VARIABLE";
+        const precio = item.costo == null ? "IMPORTE A DEFINIR" : Number(item.costo).toLocaleString("es-MX") + " CORPOS";
+        selectorCargoDirecto.add(new Option(tipo + " // " + item.nombre + " — " + precio, item.id));
+    });
+    const conceptoCargoElegido = () => conceptosUnicosDM.find(item => item.id === selectorCargoDirecto.value);
+    selectorCargoDirecto.addEventListener("change", () => {
+        const item = conceptoCargoElegido();
+        importeCargoDirecto.readOnly = item?.tipo === "evento";
+        importeCargoDirecto.value = item?.tipo === "evento" ? Number(item.costo || 0).toFixed(2) : "";
+        importeCargoDirecto.placeholder = item?.tipo === "evento" ? "COSTO FIJO DEL EVENTO" : "IMPORTE A REGISTRAR";
+        mensajeCargoDirecto.textContent = item?.tipo === "evento"
+            ? "EL EVENTO USA EL COSTO FIJO DEL CATÁLOGO Y CONSERVA EL FLUJO VIGENTE."
+            : item?.tipo === "variable" ? "INDICA EL IMPORTE. EL CARGO SE REGISTRARÁ DIRECTAMENTE A " + nombrePersonajeCostos + "." : "";
+    });
+    botonCargoDirecto.addEventListener("click", async () => {
+        const item = conceptoCargoElegido();
+        const monto = Number(importeCargoDirecto.value);
+        if (!item) { mensajeCargoDirecto.textContent = "ELIGE UN CONCEPTO VARIABLE O EVENTO."; return; }
+        if (!Number.isFinite(monto) || monto <= 0 || Math.round(monto * 100) / 100 !== monto) {
+            mensajeCargoDirecto.textContent = "EL IMPORTE DEBE SER MAYOR QUE CERO Y TENER MÁXIMO DOS DECIMALES.";
+            return;
+        }
+        const personaNombre = etiquetaPersonaje(personajeActivo);
+        const tipoNombre = item.tipo === "evento" ? "evento" : "gasto variable";
+        if (!window.confirm("¿Registrar " + tipoNombre + " “" + item.nombre + "” para " + personaNombre + " por " + monto.toLocaleString("es-MX") + " CORPOS? Se guardará como cargo directo del Arquitecto, sin solicitud previa.")) return;
+        botonCargoDirecto.disabled = true;
+        mensajeCargoDirecto.textContent = "REGISTRANDO CARGO DIRECTO Y GUARDANDO EN EL HISTORIAL…";
+        const { data, error } = await supabaseClient.rpc("registrar_cargo_directo_gasto_vida_dm", {
+            p_personaje_id: personajeActivo.id,
+            p_gasto_id: item.id,
+            p_tipo: item.tipo,
+            p_importe: monto
+        });
+        if (error || !data?.exito) {
+            mensajeCargoDirecto.textContent = "NO SE REGISTRÓ EL CARGO: " + (error?.message || "Supabase no confirmó la operación.");
+            botonCargoDirecto.disabled = false;
+            return;
+        }
+        mensajeCargoDirecto.textContent = "CARGO DIRECTO REGISTRADO. SALDO ACTUAL: " + Number(data.saldo_actual).toLocaleString("es-MX") + " CORPOS.";
+        setTimeout(() => location.reload(), 1200);
+    });
+    document.getElementById("dm-jump-to-cost-management").addEventListener("click", () => {
+        document.getElementById("dm-living-cost-management-title").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+
     const propietarioGestionCostos = document.getElementById("dm-living-cost-management-owner");
     propietarioGestionCostos.textContent = `SERVICIOS REGISTRADOS PARA: ${nombrePersonajeCostos} · ID DE FICHA: ${personajeActivo.id}`;
     const pintarGestionCostosDM = () => {

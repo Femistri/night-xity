@@ -606,7 +606,18 @@ header nav button:disabled {
 #dm-global-economy-panel > details,
 #dm-global-economy-panel #dm-obligation-tools {
     display: none !important;
-}</style>
+}
+
+/* Citizen deja visibles los módulos individuales; las herramientas DM están en dm_movimientos.html. */
+#dm-character-management,
+#dm-variable-requests-panel,
+#dm-event-requests-panel,
+#dm-living-costs-panel,
+#dm-equipment-panel,
+#dm-payroll-panel {
+    display: none !important;
+}
+</style>
 
 </head>
 
@@ -5310,3 +5321,4 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+

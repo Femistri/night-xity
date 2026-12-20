@@ -1062,10 +1062,15 @@ header nav button:disabled {
                         </div>
                         <div data-obligation-view="direct">
                         <h3>REGISTRAR PAGO DIRECTO // DM</h3>
-                        <label for="dm-obligation-select">OBLIGACIÓN</label>
-                        <select id="dm-obligation-select" class="value"></select>
+                        <p>Elige primero al personaje cuya obligación se pagará. Puedes abonar una parte o cargar el saldo completo.</p>
+                        <label for="dm-obligation-select">PERSONAJE AFECTADO Y OBLIGACIÓN</label>
+                        <select id="dm-obligation-select" class="value">
+                            <option value="">ELIGE UNA OBLIGACIÓN</option>
+                        </select>
+                        <div id="dm-obligation-context" class="item-info" role="status" aria-live="polite">ELIGE UNA OBLIGACIÓN PARA VER EL PERSONAJE Y SU SALDO.</div>
                         <label for="dm-obligation-amount">IMPORTE EN CORPOS</label>
-                        <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE A REGISTRAR">
+                        <input id="dm-obligation-amount" type="number" min="0.01" step="0.01" value="0" placeholder="IMPORTE A ABONAR">
+                        <button id="dm-obligation-fill-full" type="button">USAR SALDO COMPLETO</button>
                         <button id="dm-obligation-pay-button" type="button">REGISTRAR PAGO DM</button>
                         </div>
                     </div>
@@ -2422,10 +2427,49 @@ if (esDM) {
     const obligacionesGlobalesMap = new Map((obligacionesGlobales || []).map(item => [item.id, item]));
     const personajesGlobalesMap = new Map((personajesAsignados || []).map(personaje => [personaje.id, personaje]));
 
-    selectorDM.replaceChildren(...obligacionesGlobalesPendientes.map(item => {
+    const importeDirectoDM = document.getElementById("dm-obligation-amount");
+    const contextoPagoDirectoDM = document.getElementById("dm-obligation-context");
+    const nombrePersonajeObligacion = personaje => {
+        if (!personaje) return "PERSONAJE NO ENCONTRADO";
+        const jugador = personaje.nombre_jugador && personaje.nombre_jugador !== personaje.nombre_clave
+            ? personaje.nombre_jugador + " // "
+            : "";
+        return jugador + (personaje.nombre_clave || "PERSONAJE");
+    };
+    selectorDM.replaceChildren(new Option("ELIGE UNA OBLIGACIÓN", ""));
+    obligacionesGlobalesPendientes.forEach(item => {
         const personaje = personajesGlobalesMap.get(item.personaje_id);
-        return new Option(`${personaje?.nombre_clave || "PERSONAJE"} — ${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoGlobal(item))}`, item.id);
-    }));
+        selectorDM.add(new Option(
+            `${nombrePersonajeObligacion(personaje)} — ${nombreVivienda(item.gasto_id)} — saldo ${formatoCorpos(saldoGlobal(item))}`,
+            item.id
+        ));
+    });
+    importeDirectoDM.value = "0";
+    const actualizarContextoPagoDirecto = () => {
+        const obligacion = obligacionesGlobalesPendientes.find(item => item.id === selectorDM.value);
+        if (!obligacion) {
+            contextoPagoDirectoDM.textContent = "ELIGE UNA OBLIGACIÓN PARA VER EL PERSONAJE Y SU SALDO.";
+            return null;
+        }
+        const personaje = personajesGlobalesMap.get(obligacion.personaje_id);
+        const saldo = saldoGlobal(obligacion);
+        contextoPagoDirectoDM.textContent = `PERSONAJE AFECTADO: ${nombrePersonajeObligacion(personaje)} · OBLIGACIÓN: ${nombreVivienda(obligacion.gasto_id)} · SALDO PENDIENTE: ${formatoCorpos(saldo)}`;
+        return saldo;
+    };
+    selectorDM.addEventListener("change", () => {
+        importeDirectoDM.value = "0";
+        actualizarContextoPagoDirecto();
+    });
+    document.getElementById("dm-obligation-fill-full").addEventListener("click", () => {
+        const saldo = actualizarContextoPagoDirecto();
+        if (saldo === null) {
+            mensajeObligaciones.textContent = "ELIGE UNA OBLIGACIÓN ANTES DE CARGAR EL SALDO COMPLETO.";
+            return;
+        }
+        importeDirectoDM.value = saldo.toFixed(2);
+        importeDirectoDM.focus();
+    });
+    actualizarContextoPagoDirecto();
 
     const solicitudesGlobales = (pagosGlobalesResult.data || []).filter(pago => pago.estado === "solicitado");
     if (erroresGlobales) {
@@ -2499,11 +2543,19 @@ if (esDM) {
     document.getElementById("dm-obligation-pay-button").addEventListener("click", async event => {
         const boton = event.currentTarget;
         const obligacionId = selectorDM.value;
-        const monto = Number(document.getElementById("dm-obligation-amount").value);
+        const monto = Number(importeDirectoDM.value);
         const obligacion = obligacionesGlobalesPendientes.find(item => item.id === obligacionId);
         const saldo = obligacion ? saldoGlobal(obligacion) : 0;
-        if (!obligacionId || !Number.isFinite(monto) || monto <= 0 || monto > saldo) {
-            mensajeObligaciones.textContent = `IMPORTE INVÁLIDO. EL MÁXIMO ES ${formatoCorpos(saldo)}.`;
+        if (!obligacionId) {
+            mensajeObligaciones.textContent = "ELIGE UNA OBLIGACIÓN Y CONFIRMA EL PERSONAJE ANTES DE REGISTRAR EL PAGO.";
+            return;
+        }
+        if (!Number.isFinite(monto) || monto <= 0) {
+            mensajeObligaciones.textContent = "EL IMPORTE DEBE SER MAYOR QUE 0. PARA LIQUIDAR, USA SALDO COMPLETO.";
+            return;
+        }
+        if (monto > saldo) {
+            mensajeObligaciones.textContent = `EL IMPORTE SUPERA EL SALDO PENDIENTE. EL MÁXIMO ES ${formatoCorpos(saldo)}.`;
             return;
         }
         boton.disabled = true;
@@ -5554,4 +5606,5 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+
 

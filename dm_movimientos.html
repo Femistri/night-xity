@@ -796,16 +796,14 @@ header nav button:disabled {
     <section id="dm-direct-charge-panel" class="item">
         <h3>CARGOS ÚNICOS DIRECTOS // VARIABLES Y EVENTOS</h3>
         <p>El Arquitecto puede registrar un cargo sin solicitud previa. Quedará marcado en el historial como iniciado por DM. Los eventos conservan el flujo vigente de evento.</p>
-        <h4>SERVICIOS OPCIONALES PERIÓDICOS // ACTIVACIÓN</h4>
-        <p class="item-info">Estos servicios siguen siendo recurrentes y se cobran según su frecuencia. Selecciónalos aquí; el botón inferior permite activarlos junto con una primera vivienda.</p>
-        <div id="dm-living-cost-optional-options" class="list"></div>
-        <label for="dm-direct-charge-select">CONCEPTO VARIABLE O EVENTO</label>
+        <p class="item-info">Los servicios opcionales se activan como cobros recurrentes; las variables y eventos se registran como cargos únicos.</p>
+        <label for="dm-direct-charge-select">CONCEPTO OPCIONAL, VARIABLE O EVENTO</label>
         <select id="dm-direct-charge-select" class="value"><option value="">ELIGE UN CONCEPTO</option></select>
         <label for="dm-direct-charge-amount">IMPORTE EN CORPOS</label>
         <input id="dm-direct-charge-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE VARIABLE">
         <button id="dm-direct-charge-submit" type="button">REGISTRAR CARGO DIRECTO</button>
         <div id="dm-direct-charge-message" class="item-info" role="status" aria-live="polite"></div>
-        <div class="dm-living-cost-action"><button id="dm-activate-living-cost-group" type="button">ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS</button><p>Activa los servicios periódicos seleccionados y la vivienda elegida, si corresponde. Verás el total antes de confirmar el primer cobro.</p></div>
+        <div class="dm-living-cost-action"><button id="dm-activate-living-cost-group" type="button">ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS</button><p>Se activarán los servicios periódicos seleccionados y la vivienda elegida, si corresponde. Verás el total antes de confirmar el primer cobro.</p></div>
         <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
     </section>
     <button id="dm-jump-to-cost-management" type="button">IR A SERVICIOS ACTIVOS // PAUSAR O CANCELAR</button>
@@ -3370,26 +3368,20 @@ if (esDM) {
     const estadosPorGastoDM = new Map(
         (suscripcionesEconomicas || []).map(item => [item.gasto_id, item.estado])
     );
-    const disponiblesDM = lista => errorSuscripciones ? [] : lista.filter(gasto =>
+    const opcionesObligatoriasDisponiblesDM = errorSuscripciones ? [] : gastosPeriodicosObligatoriosDM.filter(gasto =>
         !estadosPorGastoDM.has(gasto.id)
     );
-    const opcionesObligatoriasDisponiblesDM = disponiblesDM(gastosPeriodicosObligatoriosDM);
-    const opcionesOpcionalesDisponiblesDM = disponiblesDM(gastosPeriodicosOpcionalesDM);
-    const opcionesOpcionalesEl = document.getElementById("dm-living-cost-optional-options");
+    const opcionesOpcionalesDisponiblesDM = errorSuscripciones ? [] : gastosPeriodicosOpcionalesDM.filter(gasto =>
+        !estadosPorGastoDM.has(gasto.id)
+    );
 
-    const renderizarOpcionesPeriodicasDM = (contenedor, lista, tipo) => {
-        contenedor.replaceChildren();
-        if (errorSuscripciones) {
-            contenedor.textContent = "No se pudieron cargar las suscripciones. Recarga Citizen antes de activar costos.";
-            return;
-        }
-        if (!lista.length) {
-            contenedor.textContent = tipo === "obligatorios"
-                ? "No hay servicios obligatorios nuevos por activar. Los servicios activos se administran más abajo."
-                : "No hay servicios opcionales nuevos por activar. Los opcionales activos se administran más abajo.";
-            return;
-        }
-        lista.forEach(gasto => {
+    opcionesEl.replaceChildren();
+    if (errorSuscripciones) {
+        opcionesEl.textContent = "No se pudieron cargar las suscripciones. Recarga Citizen antes de activar costos.";
+    } else if (!opcionesObligatoriasDisponiblesDM.length) {
+        opcionesEl.textContent = "No hay servicios obligatorios nuevos por activar. Los servicios activos se administran más abajo.";
+    } else {
+        opcionesObligatoriasDisponiblesDM.forEach(gasto => {
             const frecuencia = gasto.frecuencia === "mensual" ? "42 DÍAS" : "DIARIO";
             const fila = document.createElement("label");
             fila.className = "item dm-group-option";
@@ -3398,14 +3390,12 @@ if (esDM) {
             check.name = "dm-group-service";
             check.value = gasto.id;
             const descripcion = document.createElement("span");
-            descripcion.textContent = gasto.nombre + " — " + Number(gasto.costo).toLocaleString("es-MX") + " CORPOS / " + frecuencia;
+            descripcion.textContent = `${gasto.nombre} — ${Number(gasto.costo).toLocaleString("es-MX")} CORPOS / ${frecuencia}`;
             fila.append(check, descripcion);
-            contenedor.append(fila);
+            opcionesEl.append(fila);
         });
-    };
+    }
 
-    renderizarOpcionesPeriodicasDM(opcionesEl, opcionesObligatoriasDisponiblesDM, "obligatorios");
-    renderizarOpcionesPeriodicasDM(opcionesOpcionalesEl, opcionesOpcionalesDisponiblesDM, "opcionales");
     const yaTieneViviendaActiva = suscripcionesVivienda.some(item => item.estado === "activa");
     const tieneViviendaSuspendida = suscripcionesVivienda.some(item => item.estado === "suspendida");
     const tieneSolicitudViviendaPendiente = (solicitudesPropias || []).some(solicitud => solicitud.estado === "pendiente");
@@ -3453,7 +3443,10 @@ if (esDM) {
     botonGrupo.disabled = !!errorSuscripciones || (!opcionesObligatoriasDisponiblesDM.length && !opcionesOpcionalesDisponiblesDM.length && !puedeAsignarViviendaInicial);
     botonGrupo.addEventListener("click", async () => {
         if (errorSuscripciones || errorSolicitudesPropias) return;
+        const selectorMenuCosto = document.getElementById("dm-direct-charge-select");
+        const valorMenuCosto = String(selectorMenuCosto?.value || "");
         const gastoIds = [...panelCostosDM.querySelectorAll('input[name="dm-group-service"]:checked')].map(input => input.value);
+        if (valorMenuCosto.startsWith("periodico:")) gastoIds.push(valorMenuCosto.slice("periodico:".length));
         const viviendaId = puedeAsignarViviendaInicial ? selectorViviendaInicial.value : "";
         const gastos = gastoIds.map(id => gastosPeriodicosDM.find(gasto => gasto.id === id)).filter(Boolean);
         const vivienda = viviendaId ? viviendasCatalogo.find(item => item.id === viviendaId) : null;
@@ -3508,23 +3501,57 @@ if (esDM) {
     const mensajeCargoDirecto = document.getElementById("dm-direct-charge-message");
     const conceptosUnicosDM = (gastosVida.variables || []).filter(item => ["variable", "evento"].includes(item.tipo));
     selectorCargoDirecto.replaceChildren(new Option("ELIGE UN CONCEPTO", ""));
+    opcionesOpcionalesDisponiblesDM.forEach(item => {
+        const frecuencia = item.frecuencia === "mensual" ? "CADA 42 DÍAS" : "DIARIO";
+        const costo = Number(item.costo).toLocaleString("es-MX");
+        selectorCargoDirecto.add(new Option(
+            "OPCIONAL // " + item.nombre + " — " + costo + " CORPOS / " + frecuencia,
+            "periodico:" + item.id
+        ));
+    });
     conceptosUnicosDM.forEach(item => {
         const tipo = item.tipo === "evento" ? "EVENTO" : "VARIABLE";
         const precio = item.costo == null ? "IMPORTE A DEFINIR" : Number(item.costo).toLocaleString("es-MX") + " CORPOS";
-        selectorCargoDirecto.add(new Option(tipo + " // " + item.nombre + " — " + precio, item.id));
+        selectorCargoDirecto.add(new Option(tipo + " // " + item.nombre + " — " + precio, "directo:" + item.id));
     });
-    const conceptoCargoElegido = () => conceptosUnicosDM.find(item => item.id === selectorCargoDirecto.value);
-    selectorCargoDirecto.addEventListener("change", () => {
-        const item = conceptoCargoElegido();
-        importeCargoDirecto.readOnly = item?.tipo === "evento";
-        importeCargoDirecto.value = item?.tipo === "evento" ? Number(item.costo || 0).toFixed(2) : "";
-        importeCargoDirecto.placeholder = item?.tipo === "evento" ? "COSTO FIJO DEL EVENTO" : "IMPORTE A REGISTRAR";
-        mensajeCargoDirecto.textContent = item?.tipo === "evento"
-            ? "EL EVENTO USA EL COSTO FIJO DEL CATÁLOGO Y CONSERVA EL FLUJO VIGENTE."
-            : item?.tipo === "variable" ? "INDICA EL IMPORTE. EL CARGO SE REGISTRARÁ DIRECTAMENTE A " + nombrePersonajeCostos + "." : "";
-    });
+    const conceptoCargoElegido = () => {
+        const valor = String(selectorCargoDirecto.value || "");
+        if (valor.startsWith("periodico:")) {
+            const item = opcionesOpcionalesDisponiblesDM.find(gasto => gasto.id === valor.slice("periodico:".length));
+            return item ? { modo: "periodico", item } : null;
+        }
+        if (valor.startsWith("directo:")) {
+            const item = conceptosUnicosDM.find(gasto => gasto.id === valor.slice("directo:".length));
+            return item ? { modo: "directo", item } : null;
+        }
+        return null;
+    };
+    const actualizarSeleccionCargo = () => {
+        const seleccion = conceptoCargoElegido();
+        const item = seleccion?.item;
+        const esOpcionalRecurrente = seleccion?.modo === "periodico";
+        const esEvento = seleccion?.modo === "directo" && item?.tipo === "evento";
+        importeCargoDirecto.readOnly = esOpcionalRecurrente || esEvento;
+        importeCargoDirecto.value = esOpcionalRecurrente || esEvento ? Number(item?.costo || 0).toFixed(2) : "";
+        importeCargoDirecto.placeholder = esOpcionalRecurrente
+            ? "COSTO RECURRENTE DEL CATÁLOGO"
+            : esEvento ? "COSTO FIJO DEL EVENTO" : "IMPORTE VARIABLE";
+        botonCargoDirecto.disabled = !seleccion || esOpcionalRecurrente;
+        if (esOpcionalRecurrente) {
+            botonGrupo.textContent = "ACTIVAR OPCIONAL Y VIVIENDA SELECCIONADOS";
+            mensajeCargoDirecto.textContent = "Este opcional quedará como servicio recurrente. Usa el botón verde inferior para activarlo y ver el cobro inicial.";
+        } else {
+            botonGrupo.textContent = "ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS";
+            mensajeCargoDirecto.textContent = esEvento
+                ? "EL EVENTO USA EL COSTO FIJO DEL CATÁLOGO Y CONSERVA EL FLUJO VIGENTE."
+                : item?.tipo === "variable" ? "INDICA EL IMPORTE. EL CARGO SE REGISTRARÁ DIRECTAMENTE A " + nombrePersonajeCostos + "." : "";
+        }
+    };
+    selectorCargoDirecto.addEventListener("change", actualizarSeleccionCargo);
+    actualizarSeleccionCargo();
     botonCargoDirecto.addEventListener("click", async () => {
-        const item = conceptoCargoElegido();
+        const seleccion = conceptoCargoElegido();
+        const item = seleccion?.modo === "directo" ? seleccion.item : null;
         const monto = Number(importeCargoDirecto.value);
         if (!item) { mensajeCargoDirecto.textContent = "ELIGE UN CONCEPTO VARIABLE O EVENTO."; return; }
         if (!Number.isFinite(monto) || monto <= 0 || Math.round(monto * 100) / 100 !== monto) {
@@ -5777,5 +5804,6 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+
 
 

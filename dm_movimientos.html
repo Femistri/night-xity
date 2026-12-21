@@ -782,7 +782,7 @@ header nav button:disabled {
     <label for="dm-living-cost-character-selector">PERSONAJE CUYOS COSTOS VAS A ADMINISTRAR</label>
     <select id="dm-living-cost-character-selector" class="value"></select>
     <div id="dm-living-cost-character-context" class="item-info" role="status" aria-live="polite"></div>
-    <p>Selecciona varios servicios y, si el personaje aún no tiene vivienda, una primera vivienda. Se validará y cobrará todo en una sola operación; si el saldo no alcanza o alguna selección no es válida, no se activará ni cobrará nada.</p>
+    <p>Selecciona los servicios y, si corresponde, una primera vivienda. La consola del Arquitecto permite registrar los cargos aunque el saldo termine negativo; la selección se valida antes de procesarla.</p>
     <div id="dm-initial-housing-panel" class="item" hidden>
         <h3>PRIMERA VIVIENDA // ARQUITECTO (OPCIONAL)</h3>
         <p>Disponible solo si no hay vivienda activa o suspendida ni una solicitud pendiente. Se cobra el primer ciclo y se programa el siguiente.</p>
@@ -798,10 +798,8 @@ header nav button:disabled {
     <section id="dm-direct-charge-panel" class="item">
         <h3>CARGOS ÚNICOS DIRECTOS // VARIABLES Y EVENTOS</h3>
         <p>El Arquitecto puede registrar un cargo sin solicitud previa. Quedará marcado en el historial como iniciado por DM. Los eventos conservan el flujo vigente de evento.</p>
-        <h4>SERVICIOS OPCIONALES PERIÓDICOS // ACTIVACIÓN</h4>
-        <p class="item-info">Estos servicios siguen siendo recurrentes y se cobran según su frecuencia. Selecciónalos aquí; el botón inferior permite activarlos junto con una primera vivienda.</p>
-        <div id="dm-living-cost-optional-options" class="list"></div>
-        <label for="dm-direct-charge-select">CONCEPTO VARIABLE O EVENTO</label>
+        <p class="item-info">Elige aquí un servicio opcional periódico, un gasto variable o un evento. Los opcionales quedan como cobros recurrentes; variables y eventos se registran como cargos únicos.</p>
+        <label for="dm-direct-charge-select">CONCEPTO OPCIONAL, VARIABLE O EVENTO</label>
         <select id="dm-direct-charge-select" class="value"><option value="">ELIGE UN CONCEPTO</option></select>
         <label for="dm-direct-charge-amount">IMPORTE EN CORPOS</label>
         <input id="dm-direct-charge-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE VARIABLE">
@@ -3376,7 +3374,6 @@ if (esDM) {
     );
     const opcionesObligatoriasDisponiblesDM = disponiblesDM(gastosPeriodicosObligatoriosDM);
     const opcionesOpcionalesDisponiblesDM = disponiblesDM(gastosPeriodicosOpcionalesDM);
-    const opcionesOpcionalesEl = document.getElementById("dm-living-cost-optional-options");
 
     const renderizarOpcionesPeriodicasDM = (contenedor, lista, tipo) => {
         contenedor.replaceChildren();
@@ -3406,7 +3403,6 @@ if (esDM) {
     };
 
     renderizarOpcionesPeriodicasDM(opcionesEl, opcionesObligatoriasDisponiblesDM, "obligatorios");
-    renderizarOpcionesPeriodicasDM(opcionesOpcionalesEl, opcionesOpcionalesDisponiblesDM, "opcionales");
     const yaTieneViviendaActiva = suscripcionesVivienda.some(item => item.estado === "activa");
     const tieneViviendaSuspendida = suscripcionesVivienda.some(item => item.estado === "suspendida");
     const tieneSolicitudViviendaPendiente = (solicitudesPropias || []).some(solicitud => solicitud.estado === "pendiente");
@@ -3458,7 +3454,9 @@ if (esDM) {
         const viviendaId = puedeAsignarViviendaInicial ? selectorViviendaInicial.value : "";
         const conceptoDirecto = conceptoCargoElegido();
         const importeDirecto = Number(importeCargoDirecto.value);
-        const tieneCargoDirecto = !!conceptoDirecto;
+        const esOpcionalRecurrente = conceptoDirecto?.tipo === "opcional";
+        if (esOpcionalRecurrente && !gastoIds.includes(conceptoDirecto.id)) gastoIds.push(conceptoDirecto.id);
+        const tieneCargoDirecto = !!conceptoDirecto && ["variable", "evento"].includes(conceptoDirecto.tipo);
         if (tieneCargoDirecto && (!Number.isFinite(importeDirecto) || importeDirecto <= 0 || Math.round(importeDirecto * 100) / 100 !== importeDirecto)) {
             mensajeGrupo.textContent = "EL IMPORTE DEL CARGO VARIABLE/EVENTO DEBE SER MAYOR QUE CERO Y TENER MÁXIMO DOS DECIMALES.";
             return;
@@ -3475,7 +3473,7 @@ if (esDM) {
             mensajeGrupo.textContent = "Hay un costo no válido en la selección; no se procesó ningún cobro.";
             return;
         }
-        const conceptos = [...gastos.map(gasto => gasto.nombre), ...(vivienda ? [vivienda.descripcion] : []), ...(conceptoDirecto ? [`${conceptoDirecto.tipo.toUpperCase()}: ${conceptoDirecto.nombre} (${importeDirecto.toLocaleString("es-MX")} CORPOS)`] : [])];
+        const conceptos = [...gastos.map(gasto => gasto.nombre), ...(vivienda ? [vivienda.descripcion] : []), ...(tieneCargoDirecto ? [`${conceptoDirecto.tipo.toUpperCase()}: ${conceptoDirecto.nombre} (${importeDirecto.toLocaleString("es-MX")} CORPOS)`] : [])];
         const total = costos.reduce((sum, costo) => sum + costo, 0) + (tieneCargoDirecto ? importeDirecto : 0);
         if (!window.confirm(
             `Se activarán ${conceptos.join(", ")} para ${etiquetaPersonaje(personajeActivo)}. Cargo inicial total: ${total.toLocaleString("es-MX")} CORPOS. El cargo se aplicará aunque el saldo termine negativo. Si una selección no es válida, no se procesará ninguna. ¿Continuar?`
@@ -3534,21 +3532,26 @@ if (esDM) {
     const selectorCargoDirecto = document.getElementById("dm-direct-charge-select");
     const importeCargoDirecto = document.getElementById("dm-direct-charge-amount");
     const mensajeCargoDirecto = document.getElementById("dm-direct-charge-message");
-    const conceptosUnicosDM = (gastosVida.variables || []).filter(item => ["variable", "evento"].includes(item.tipo));
+    const conceptosUnicosDM = [
+        ...opcionesOpcionalesDisponiblesDM.map(item => ({ ...item, tipo: "opcional", selectorId: "periodico:" + item.id })),
+        ...(gastosVida.variables || []).filter(item => ["variable", "evento"].includes(item.tipo)).map(item => ({ ...item, selectorId: item.id }))
+    ];
     selectorCargoDirecto.replaceChildren(new Option("ELIGE UN CONCEPTO", ""));
     conceptosUnicosDM.forEach(item => {
-        const tipo = item.tipo === "evento" ? "EVENTO" : "VARIABLE";
+        const tipo = item.tipo === "opcional" ? "OPCIONAL" : item.tipo === "evento" ? "EVENTO" : "VARIABLE";
         const precio = item.costo == null ? "IMPORTE A DEFINIR" : Number(item.costo).toLocaleString("es-MX") + " CORPOS";
-        selectorCargoDirecto.add(new Option(tipo + " // " + item.nombre + " — " + precio, item.id));
+        const frecuencia = item.tipo === "opcional" ? (item.frecuencia === "mensual" ? " / 42 DÍAS" : " / DIARIO") : "";
+        selectorCargoDirecto.add(new Option(tipo + " // " + item.nombre + " — " + precio + frecuencia, item.selectorId));
     });
-    const conceptoCargoElegido = () => conceptosUnicosDM.find(item => item.id === selectorCargoDirecto.value);
+    const conceptoCargoElegido = () => conceptosUnicosDM.find(item => item.selectorId === selectorCargoDirecto.value);
     selectorCargoDirecto.addEventListener("change", () => {
         const item = conceptoCargoElegido();
-        importeCargoDirecto.readOnly = item?.tipo === "evento";
-        importeCargoDirecto.value = item?.tipo === "evento" ? Number(item.costo || 0).toFixed(2) : "";
-        importeCargoDirecto.placeholder = item?.tipo === "evento" ? "COSTO FIJO DEL EVENTO" : "IMPORTE A REGISTRAR";
+        importeCargoDirecto.readOnly = item?.tipo === "evento" || item?.tipo === "opcional";
+        importeCargoDirecto.value = item?.tipo === "evento" || item?.tipo === "opcional" ? Number(item.costo || 0).toFixed(2) : "";
+        importeCargoDirecto.placeholder = item?.tipo === "evento" ? "COSTO FIJO DEL EVENTO" : item?.tipo === "opcional" ? "COSTO RECURRENTE DEL SERVICIO" : "IMPORTE VARIABLE";
         mensajeCargoDirecto.textContent = item?.tipo === "evento"
             ? "EL EVENTO USA EL COSTO FIJO DEL CATÁLOGO Y CONSERVA EL FLUJO VIGENTE."
+            : item?.tipo === "opcional" ? "SE ACTIVARÁ COMO SERVICIO RECURRENTE PARA " + nombrePersonajeCostos + "."
             : item?.tipo === "variable" ? "INDICA EL IMPORTE. EL CARGO SE REGISTRARÁ DIRECTAMENTE A " + nombrePersonajeCostos + "." : "";
     });
     document.getElementById("dm-jump-to-cost-management").addEventListener("click", () => {

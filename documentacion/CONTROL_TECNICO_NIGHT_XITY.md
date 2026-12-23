@@ -569,5 +569,74 @@ Si esa revisión no encuentra un fallo, registrar la bandeja como verificada y c
 | 1.0 | 15 dic 2026 | Consolidación original de avances, auditorías, decisiones, incidentes y prioridades recuperadas de las sesiones del 9–15 dic 2026. |
 | 1.1 | 20 dic 2026 | Integración del contexto de Consola DM, capturas de organización y ruta inicial de reorganización. |
 | 1.2 | 23 dic 2026 | Registro de verificación básica del movimiento global, migraciones de cargos DM y saldo negativo, cancelación de Reserva por inflación, commits recientes y auditoría de obligaciones/pagos por personaje. |
+| 1.3 | 23 dic 2026 | Revisión del historial del proyecto y actualización del corte de migraciones: se confirma que la reconciliación ya existía; se contrasta su rama histórica con el estado actual de `main` y las 36 migraciones aplicadas. |
 
 ---
+
+## L. ACTUALIZACIÓN DE RECONCILIACIÓN DE MIGRACIONES — 23 DICIEMBRE 2026
+
+### L.1 Trabajo histórico ya realizado
+
+La reconciliación **no comienza desde cero**. El historial del proyecto confirma que el 13 de diciembre se compararon 28 versiones aplicadas en Supabase con 32 archivos de la rama `reconciliar-migraciones-supabase-2026-12`. El informe quedó integrado en `main` como `docs/supabase-reconciliacion-2026-12.md` (commit `76674b8`, posteriormente visible en `main`). El documento registra 25 coincidencias exactas, siete archivos sin versión exacta y tres registros sin archivo homónimo.
+
+La integración a `main` fue documental y selectiva. La rama de reconciliación se dejó sin fusionar porque contenía cambios adicionales. Por tanto, que un SQL no esté hoy en `main/supabase/migrations` **no significa que nunca se hubiera recuperado ni que falte en la rama histórica**.
+
+### L.2 Corte actual observado
+
+Consulta de solo lectura realizada el 23 dic 2026:
+
+- Supabase registra **36 migraciones aplicadas**.
+- `main/supabase/migrations` contiene **25 archivos SQL**.
+- **17** coinciden exactamente por versión y nombre.
+- **4** tienen tema/nombre funcional relacionado, pero distinta versión; su identidad SQL no se da por confirmada:
+  - Supabase `20261122190449` ↔ archivo `20261122184018_night_xity_dm_catalog_purchases.sql`.
+  - Supabase `20261122200905` ↔ archivo `20261122193000_night_xity_citizen_identity_autosave.sql`.
+  - Supabase `20261213220408` ↔ archivo `20261213220000_validar_identidad_ciudadano.sql`.
+  - Supabase `20261213232035` ↔ archivo `20261213230000_limitar_tres_personajes_por_jugador.sql`.
+
+Las dos diferencias de noviembre ya estaban anotadas en el informe histórico. Las de diciembre pertenecen al corte posterior.
+
+### L.3 Archivos ausentes de `main` y fuentes localizadas
+
+De las 15 migraciones aplicadas que no tienen archivo homónimo en la carpeta actual de `main`, se verificaron **13 archivos en la rama histórica** `reconciliar-migraciones-supabase-2026-12`:
+
+- `20261109001732_housing_individual_42_day_billing_cycle.sql`
+- `20261109002610_housing_billing_next_due_from_previous_due.sql`
+- `20261109021210_player_self_registration.sql`
+- `20261122175231_night_xity_ficha_skills_alias_contacts_portrait.sql`
+- `20261203211219_restrict_mora_liquidation_to_dm.sql`
+- `20261203225758_create_moras_obligaciones_history.sql`
+- `20261203225936_create_pagos_obligaciones_ledger.sql`
+- `20261204031603_add_obligation_payment_workflows.sql`
+- `20261204032615_create_apply_compound_obligation_mora.sql`
+- `20261204032750_integrate_compound_mora_and_keep_services_active.sql`
+- `20261204033208_ajustar_reactivacion_sin_nueva_cuota_y_con_pagos_parciales.sql`
+- `20261204042320_eventos_crear_obligacion_21_dias.sql`
+- `20261204042342_procesar_mora_eventos_ciclo_21_dias.sql`
+
+Esto no autoriza a fusionar esa rama ni a volver a ejecutar esos SQL. La reconciliación histórica ya indicó que una versión aplicada no se debe ejecutar de nuevo solo para hacer coincidir nombres.
+
+Las **dos** fuentes que no se encontraron en esa rama son:
+
+1. `20261210195601_gestionar_objetos_manuales_economia_y_categoria.sql`: su ausencia ya estaba documentada en el informe del 13 de diciembre; el original histórico no fue localizado.
+2. `20261215013053_retiro_directo_conservando_datos_economicos.sql`: migración aplicada después del corte histórico; su fuente no aparece en `main` ni en la rama histórica consultada.
+
+### L.4 Archivos presentes en `main` sin versión aplicada homónima
+
+El inventario actual deja cuatro archivos de `main` sin una versión exacta en la lista aplicada:
+
+- `20261104120000_add_inventory_detail_to_purchase.sql`
+- `20261105215839_add_living_cost_housing.sql`
+- `20261122200000_night_xity_dm_character_management.sql`
+- `20261122210000_night_xity_player_group_living_cost_activation.sql`
+
+La reconciliación del 13 de diciembre ya había clasificado los archivos de inventario, vivienda y administración de personajes como funcionalidad existente/evolucionada, sin tratarlos como migraciones pendientes. No ejecutar estos archivos por estar presentes en GitHub.
+
+### L.5 Dictamen y siguiente acción
+
+- La reconciliación histórica **ya estaba hecha** y se integró como documento en `main`; no se debe repetir ni crear un registro paralelo.
+- El documento histórico de GitHub conserva el corte del 13 de diciembre y debe seguir leyéndose como registro de ese momento, no como inventario actual.
+- La diferencia actual se registra como un **nuevo corte**: 36 aplicadas, 25 archivos en `main`, 17 coincidencias exactas, cuatro pares con versión distinta, 13 fuentes antiguas localizadas en la rama de reconciliación y dos SQL históricos que siguen sin localizarse.
+- Este corte ya quedó añadido a la copia local de este documento de control como sección L. El informe de GitHub conserva el corte histórico del 13 de diciembre. Si se actualiza ese informe en GitHub, integrar solo este cambio documental mediante el procedimiento acordado; no fusionar la rama completa, no renombrar versiones para forzar coincidencias y no aplicar migraciones.
+- Toda recuperación futura de los dos SQL ausentes requiere una fuente histórica verificable. Una definición reconstruida desde la base viva se debe etiquetar como snapshot, nunca como migración original.
+

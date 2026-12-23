@@ -804,7 +804,7 @@ header nav button:disabled {
         <label for="dm-direct-charge-amount">IMPORTE EN CORPOS</label>
         <input id="dm-direct-charge-amount" type="number" min="0.01" step="0.01" placeholder="IMPORTE VARIABLE">
         <div id="dm-direct-charge-message" class="item-info" role="status" aria-live="polite"></div>
-        <div class="dm-living-cost-action"><button id="dm-activate-living-cost-group" type="button">ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS</button><p>Procesa los servicios periódicos y la vivienda seleccionados, o registra el cargo variable/evento elegido. Verás el detalle antes de confirmar.</p></div>
+        <div class="dm-living-cost-action"><button id="dm-activate-living-cost-group" type="button">ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS</button><p>Procesa la selección de servicios y vivienda o registra el cargo variable/evento elegido. Verás el detalle antes de confirmar.</p></div>
         <div id="dm-living-cost-message" role="status" aria-live="polite"></div>
     </section>
     <button id="dm-jump-to-cost-management" type="button">IR A SERVICIOS ACTIVOS // PAUSAR O CANCELAR</button>
@@ -2405,7 +2405,7 @@ if (!errorObligaciones && !errorPagosObligaciones && !errorCargosReactivacion &&
             return;
         }
         mensajeObligaciones.textContent = "SOLICITUD ENVIADA AL DM PARA SU AUTORIZACIÓN.";
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 }
 if (esDM) {
@@ -2604,7 +2604,7 @@ if (esDM) {
             boton.disabled = false;
             return;
         }
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 
     document.getElementById("dm-obligation-pay-button").addEventListener("click", async event => {
@@ -2637,7 +2637,7 @@ if (esDM) {
             return;
         }
         mensajeObligaciones.textContent = "PAGO DIRECTO REGISTRADO.";
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 }
 
@@ -2766,7 +2766,7 @@ panelSolicitudesDM.open = true;
                 return;
             }
 
-            location.reload();
+            window.nightXityReloadConsolePreservingState();
         });
     }
 }
@@ -3205,7 +3205,7 @@ economyContainer.addEventListener("click", async event => {
         return;
     }
     alert(esDM ? "Servicio cancelado. Las obligaciones e historial anteriores se conservaron." : "Solicitud enviada al Arquitecto. El servicio no se cancela hasta su autorización.");
-    location.reload();
+    window.nightXityReloadConsolePreservingState();
 });
 
 // Bandeja global de solicitudes de cancelación para el Arquitecto.
@@ -3271,7 +3271,7 @@ async function resolverCancelacion(solicitudId, aprobar, mensaje, boton, alterno
         return;
     }
     if (mensajeCancelacion) mensajeCancelacion.textContent = aprobar ? "CANCELACIÓN AUTORIZADA." : "SOLICITUD RECHAZADA.";
-    location.reload();
+    window.nightXityReloadConsolePreservingState();
 }
 
         const panelEventos = Array.from(
@@ -3473,6 +3473,10 @@ if (esDM) {
             mensajeGrupo.textContent = "Hay un costo no válido en la selección; no se procesó ningún cobro.";
             return;
         }
+        if (tieneCargoDirecto && (gastos.length || vivienda)) {
+            mensajeGrupo.textContent = "Para evitar una operación parcial, registra el cargo variable/evento por separado de servicios periódicos y vivienda.";
+            return;
+        }
         const conceptos = [...gastos.map(gasto => gasto.nombre), ...(vivienda ? [vivienda.descripcion] : []), ...(tieneCargoDirecto ? [`${conceptoDirecto.tipo.toUpperCase()}: ${conceptoDirecto.nombre} (${importeDirecto.toLocaleString("es-MX")} CORPOS)`] : [])];
         const total = costos.reduce((sum, costo) => sum + costo, 0) + (tieneCargoDirecto ? importeDirecto : 0);
         if (!window.confirm(
@@ -3611,7 +3615,7 @@ if (esDM) {
                         return;
                     }
                     mensajeGestionCostos.textContent = data?.mensaje || `${texto}: operación registrada.`;
-                    setTimeout(() => location.reload(), 900);
+                    setTimeout(() => window.nightXityReloadConsolePreservingState(), 900);
                 });
                 acciones.append(boton);
             };
@@ -3766,7 +3770,7 @@ if (esDM) {
             return;
         }
 
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 }
 
@@ -3844,7 +3848,7 @@ if (esDM) {
             listaEventosGlobal.querySelectorAll("button").forEach(item => { item.disabled = false; });
             return;
         }
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 }
 
@@ -4826,8 +4830,8 @@ formularioObjetoManual.addEventListener("submit", async event => {
         : "OBJETO REGISTRADO. ESTA PROCEDENCIA NO GENERA MOVIMIENTOS ECONÓMICOS. ACTUALIZANDO INVENTARIO...";
     boton.disabled = true;
     // La RPC persiste inventario e historial, pero no devuelve saldo calculado.
-    // Recargar permite mostrar saldo e historial desde la ficha recién guardada.
-    location.reload();
+    // Recargar conserva la herramienta abierta y la posición visible.
+    window.nightXityReloadConsolePreservingState();
 });
 
 renderInventarioDetallado();
@@ -5038,7 +5042,7 @@ if (esDM) {
             botonOperacion.disabled = false;
             return;
         }
-        location.reload();
+        window.nightXityReloadConsolePreservingState();
     });
 }
         
@@ -5707,53 +5711,79 @@ cargarDatosCitizenNet();
  const $=id=>document.getElementById(id),panel=$("dm-global-movements-console");
  if(!panel)return;
  const list=$("dm-movements-console-list"),message=$("dm-movements-message"),search=$("dm-movements-search"),type=$("dm-movements-type"),character=$("dm-movements-character");
- let records=[];
+ const count=$("dm-movements-count"),income=$("dm-movements-income"),expense=$("dm-movements-expense");
+ if(!list||!message||!search||!type||!character||!count||!income||!expense){console.error("El Registro Global no encuentra uno de sus controles.");return;}
+ let records=[],people=[];
  const money=n=>Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})+" CORPOS";
  const date=v=>v?new Date(v).toLocaleString("es-MX",{timeZone:"America/Cancun"}):"FECHA NO DISPONIBLE";
- const add=r=>records.push({...r,amount:Number(r.amount||0)});
  const personName=p=>(p?.nombre_jugador&&p.nombre_jugador!==p.nombre_clave?p.nombre_jugador+" // ":"")+(p?.nombre_clave||"PERSONAJE");
- const load=async()=>{
-  message.textContent="CONSULTANDO HISTORIALES Y MOVIMIENTOS...";list.textContent="CARGANDO...";records=[];
-  try{
-   const {data:{user},error:authError}=await supabaseClient.auth.getUser();if(authError||!user)throw new Error("Inicia sesión para consultar el registro.");
-   const {data:perfil,error:perfilError}=await supabaseClient.from("perfiles").select("rol").eq("id",user.id).maybeSingle();
-   if(perfilError||perfil?.rol!=="dm")throw new Error("Acceso exclusivo del Arquitecto.");
-   const [pr,er,pd,po]=await Promise.all([
-    supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,archivado_en,ficha").order("nombre_clave"),
-    supabaseClient.from("movimientos_equipo").select("id,fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo").order("fecha",{ascending:false}).limit(1000),
-    supabaseClient.from("pagos_dm").select("id,personaje_id,tipo,origen,monto,concepto,pagado_en").order("pagado_en",{ascending:false}).limit(1000),
-    supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado,origen,pagado_en,obligaciones_gastos_vida(personaje_id,gasto_id,catalogo_gastos_vida(nombre,descripcion))").eq("estado","aprobado").order("pagado_en",{ascending:false}).limit(1000)
-   ]);
-   for(const r of [pr,er,pd,po])if(r.error)throw r.error;
-   const people=pr.data||[],byId=new Map(people.map(p=>[p.id,p]));
-   character.replaceChildren(new Option("TODOS LOS PERSONAJES",""));
-   people.forEach(p=>character.add(new Option(personName(p)+(p.archivado_en?" // ARCHIVADO":""),p.id)));
-   const paidIds=new Set();
-   people.forEach(p=>(Array.isArray(p.ficha?.economia?.movimientos)?p.ficha.economia.movimientos:[]).forEach((m,i)=>{
-    if(m.pago_dm_id)paidIds.add(String(m.pago_dm_id));
-    add({id:"ficha-"+p.id+"-"+i,source:"ECONOMÍA",kind:m.tipo==="ingreso"?"ingreso":"egreso",personId:p.id,person:personName(p),concept:m.concepto||m.subtipo||m.tipo||"MOVIMIENTO",detail:[m.subtipo,m.catalogo_id,m.quien_pago&&("PAGÓ: "+m.quien_pago),m.quien_cobro&&("RECIBIÓ: "+m.quien_cobro)].filter(Boolean).join(" · "),amount:m.monto,when:m.fecha});
-   }));
-   (pd.data||[]).forEach(p=>{if(paidIds.has(String(p.id)))return;const who=byId.get(p.personaje_id);add({id:"pago-"+p.id,source:"PAGOS DM",kind:"ingreso",personId:p.personaje_id,person:personName(who),concept:p.concepto||p.tipo||"PAGO",detail:"REGISTRO DE PAGO DM · "+(p.origen||""),amount:p.monto,when:p.pagado_en});});
-   (po.data||[]).forEach(p=>{
-    const ob=Array.isArray(p.obligaciones_gastos_vida)?p.obligaciones_gastos_vida[0]:p.obligaciones_gastos_vida,who=byId.get(ob?.personaje_id);
-    add({id:"obligacion-"+p.id,source:"PAGOS DE OBLIGACIONES",kind:"egreso",personId:ob?.personaje_id,person:personName(who),concept:"PAGO DE OBLIGACIÓN · "+(ob?.catalogo_gastos_vida?.descripcion||ob?.catalogo_gastos_vida?.nombre||ob?.gasto_id||"SIN CONCEPTO"),detail:"PAGO APROBADO · "+(p.origen||""),amount:p.monto,when:p.pagado_en});
-   });
-   (er.data||[]).forEach(m=>{const origin=byId.get(m.origen_personaje_id),dest=byId.get(m.destino_personaje_id);add({id:"equipo-"+m.id,source:"EQUIPO",kind:"equipo",personId:m.origen_personaje_id,personIds:[m.origen_personaje_id,m.destino_personaje_id].filter(Boolean),person:personName(origin),concept:(m.tipo||"OPERACIÓN").toUpperCase()+" · "+(m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO"),detail:personName(origin)+" → "+(m.destino_tipo==="baja"?"BAJA DEFINITIVA":m.destino_tipo==="npc"?"PNJ / COMERCIO":personName(dest))+(m.motivo?" · "+m.motivo:""),amount:m.monto,when:m.fecha});});
-   records.sort((a,b)=>new Date(b.when||0)-new Date(a.when||0));
-   $("dm-movements-count").textContent=String(records.length);
-   $("dm-movements-income").textContent=money(records.filter(r=>r.kind==="ingreso").reduce((n,r)=>n+r.amount,0));
-   $("dm-movements-expense").textContent=money(records.filter(r=>r.kind==="egreso").reduce((n,r)=>n+r.amount,0));
-   message.textContent="REGISTRO ACTUALIZADO · "+people.length+" PERSONAJES CONSULTADOS · "+records.length+" MOVIMIENTOS.";render();
-  }catch(e){message.textContent="NO SE PUDO CARGAR EL REGISTRO: "+(e.message||e);list.textContent="CONSULTA NO DISPONIBLE.";console.error(e);}
+ const refresh=()=>{
+  records.sort((a,b)=>new Date(b.when||0)-new Date(a.when||0));
+  count.textContent=String(records.length);
+  income.textContent=money(records.filter(r=>r.kind==="ingreso").reduce((n,r)=>n+r.amount,0));
+  expense.textContent=money(records.filter(r=>r.kind==="egreso").reduce((n,r)=>n+r.amount,0));
+  render();
  };
  const render=()=>{
   const q=search.value.trim().toLocaleLowerCase("es-MX"),t=type.value,c=character.value;
   const rows=records.filter(r=>(!t||r.kind===t)&&(!c||r.personId===c||r.personIds?.includes(c))&&(!q||[r.person,r.concept,r.detail,r.source].join(" ").toLocaleLowerCase("es-MX").includes(q)));
-  list.replaceChildren();if(!rows.length){list.textContent="NO HAY MOVIMIENTOS QUE COINCIDAN CON LOS FILTROS.";return;}
+  list.replaceChildren();
+  if(!rows.length){list.textContent=records.length?"NO HAY MOVIMIENTOS QUE COINCIDAN CON LOS FILTROS.":"NO HAY MOVIMIENTOS REGISTRADOS.";return;}
   rows.forEach(r=>{const row=document.createElement("article");row.className="item";const title=document.createElement("strong");title.textContent=r.person+" // "+r.concept;const detail=document.createElement("div");detail.className="item-info";detail.textContent=[date(r.when),r.kind==="equipo"?"OPERACIÓN DE EQUIPO":r.kind.toUpperCase(),money(r.amount),r.source,r.detail].filter(Boolean).join(" · ");row.append(title,detail);list.append(row);});
   const footer=document.createElement("p");footer.className="item-info";footer.textContent="MOSTRANDO "+rows.length+" DE "+records.length+" REGISTROS.";list.append(footer);
  };
- [search,type,character].forEach(el=>el.addEventListener("input",render));$("dm-movements-refresh").addEventListener("click",load);load();
+ const fillPeople=()=>{
+  const selected=character.value;character.replaceChildren(new Option("TODOS LOS PERSONAJES",""));
+  people.slice().sort((a,b)=>personName(a).localeCompare(personName(b),"es",{sensitivity:"base"})).forEach(p=>character.add(new Option(personName(p)+(p.archivado_en?" // ARCHIVADO":""),p.id)));
+  if([...character.options].some(o=>o.value===selected))character.value=selected;
+ };
+ const buildFichaRecords=()=>{
+  const seen=new Set();records=[];
+  people.forEach(p=>(Array.isArray(p.ficha?.economia?.movimientos)?p.ficha.economia.movimientos:[]).forEach((m,i)=>{
+   if(m.pago_dm_id)seen.add(String(m.pago_dm_id));
+   records.push({id:"ficha-"+p.id+"-"+i,source:"ECONOMÍA",kind:m.tipo==="ingreso"?"ingreso":"egreso",personId:p.id,person:personName(p),concept:m.concepto||m.subtipo||m.tipo||"MOVIMIENTO",detail:[m.subtipo,m.catalogo_id,m.quien_pago&&("PAGÓ: "+m.quien_pago),m.quien_cobro&&("RECIBIÓ: "+m.quien_cobro)].filter(Boolean).join(" · "),amount:Number(m.monto||0),when:m.fecha});
+  }));
+  return seen;
+ };
+ const timed=async(promise,label)=>{
+  let timer;
+  try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" tardó demasiado; se conservaron los datos que sí cargaron.")),12000);})]);}
+  finally{clearTimeout(timer);}
+ };
+ const load=async()=>{
+  message.textContent="PREPARANDO REGISTRO Y FILTROS…";
+  people=Array.isArray(personajesAsignados)?personajesAsignados.slice():[];
+  fillPeople();
+  const paidIds=buildFichaRecords();
+  refresh();
+  message.textContent="HISTORIAL DE FICHAS CARGADO; CONSULTANDO REGISTROS COMPLEMENTARIOS…";
+  if(!esDM){message.textContent="ACCESO EXCLUSIVO DEL ARQUITECTO.";return;}
+  const queries=[
+   ["personajes",supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,archivado_en,ficha").order("nombre_clave")],
+   ["equipo",supabaseClient.from("movimientos_equipo").select("id,fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo").order("fecha",{ascending:false}).limit(1000)],
+   ["pagos DM",supabaseClient.from("pagos_dm").select("id,personaje_id,tipo,origen,monto,concepto,pagado_en").order("pagado_en",{ascending:false}).limit(1000)],
+   ["pagos de obligaciones",supabaseClient.from("pagos_obligaciones").select("id,obligacion_id,monto,estado,origen,pagado_en,obligaciones_gastos_vida(personaje_id,gasto_id,catalogo_gastos_vida(nombre,descripcion))").eq("estado","aprobado").order("pagado_en",{ascending:false}).limit(1000)]
+  ];
+  const results=await Promise.all(queries.map(async([name,query])=>{try{const result=await timed(query,name);return{name,...result};}catch(error){return{name,error};}}));
+  const personResult=results.find(r=>r.name==="personajes");
+  if(personResult?.data){people=personResult.data;fillPeople();const latestPaid=buildFichaRecords();paidIds.clear();latestPaid.forEach(id=>paidIds.add(id));}
+  const byId=new Map(people.map(p=>[p.id,p]));
+  const tableErrors=[];
+  results.filter(r=>r.name!=="personajes").forEach(result=>{
+   if(result.error){tableErrors.push(result.name);return;}
+   if(result.name==="pagos DM") (result.data||[]).forEach(p=>{if(paidIds.has(String(p.id)))return;const who=byId.get(p.personaje_id);records.push({id:"pago-"+p.id,source:"PAGOS DM",kind:"ingreso",personId:p.personaje_id,person:personName(who),concept:p.concepto||p.tipo||"PAGO",detail:"REGISTRO DE PAGO DM · "+(p.origen||""),amount:Number(p.monto||0),when:p.pagado_en});});
+   if(result.name==="pagos de obligaciones") (result.data||[]).forEach(p=>{const ob=Array.isArray(p.obligaciones_gastos_vida)?p.obligaciones_gastos_vida[0]:p.obligaciones_gastos_vida,who=byId.get(ob?.personaje_id);records.push({id:"obligacion-"+p.id,source:"PAGOS DE OBLIGACIONES",kind:"egreso",personId:ob?.personaje_id,person:personName(who),concept:"PAGO DE OBLIGACIÓN · "+(ob?.catalogo_gastos_vida?.descripcion||ob?.catalogo_gastos_vida?.nombre||ob?.gasto_id||"SIN CONCEPTO"),detail:"PAGO APROBADO · "+(p.origen||""),amount:Number(p.monto||0),when:p.pagado_en});});
+   if(result.name==="equipo") (result.data||[]).forEach(m=>{const origin=byId.get(m.origen_personaje_id),dest=byId.get(m.destino_personaje_id);records.push({id:"equipo-"+m.id,source:"EQUIPO",kind:"equipo",personId:m.origen_personaje_id,personIds:[m.origen_personaje_id,m.destino_personaje_id].filter(Boolean),person:personName(origin),concept:(m.tipo||"OPERACIÓN").toUpperCase()+" · "+(m.objeto?.nombre||m.objeto?.catalogo_id||"EQUIPO"),detail:personName(origin)+" → "+(m.destino_tipo==="baja"?"BAJA DEFINITIVA":m.destino_tipo==="npc"?"PNJ / COMERCIO":personName(dest))+(m.motivo?" · "+m.motivo:""),amount:Number(m.monto||0),when:m.fecha});});
+  });
+  refresh();
+  const personIssue=personResult?.error?"; personajes archivados no disponibles: "+personResult.error.message:"";
+  message.textContent=tableErrors.length||personIssue
+   ?"REGISTRO PARCIAL · "+people.length+" PERSONAJES · "+records.length+" MOVIMIENTOS. FALLÓ: "+tableErrors.join(", ")+personIssue
+   :"REGISTRO ACTUALIZADO · "+people.length+" PERSONAJES CONSULTADOS · "+records.length+" MOVIMIENTOS.";
+ };
+ [search,type,character].forEach(el=>el.addEventListener("input",render));
+ $("dm-movements-refresh").addEventListener("click",load);
+ load().catch(error=>{message.textContent="NO SE PUDO CARGAR EL REGISTRO: "+(error.message||error);console.error("Registro global de movimientos:",error);});
 })();
 </script>
 
@@ -5764,7 +5794,7 @@ cargarDatosCitizenNet();
   const details = [...document.querySelectorAll("details")];
   const state = {
    tool: document.querySelector("[data-tool].active")?.dataset.tool || "",
-   openDetails: details.map((item, index) => item.open ? index : -1).filter(index => index >= 0),
+   openDetailIds: details.filter(item => item.open && item.id).map(item => item.id),
    scrollY: window.scrollY
   };
   sessionStorage.setItem(key, JSON.stringify(state));
@@ -5776,11 +5806,12 @@ cargarDatosCitizenNet();
  try {
   const state = JSON.parse(saved);
   if (state.tool) document.querySelector('[data-tool="' + CSS.escape(state.tool) + '"]')?.click();
-  requestAnimationFrame(() => {
-   const details = [...document.querySelectorAll("details")];
-   (state.openDetails || []).forEach(index => { if (details[index]) details[index].open = true; });
+  const restore = () => {
+   (state.openDetailIds || []).forEach(id => { const details=document.getElementById(id); if(details)details.open=true; });
    window.scrollTo({ top: Number(state.scrollY) || 0, behavior: "instant" });
-  });
+  };
+  requestAnimationFrame(() => requestAnimationFrame(restore));
+  setTimeout(restore, 350);
  } catch (error) {
   console.warn("No se pudo restaurar la vista de consola DM.", error);
  }

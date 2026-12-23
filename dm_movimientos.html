@@ -5752,12 +5752,16 @@ cargarDatosCitizenNet();
  };
  const load=async()=>{
   message.textContent="PREPARANDO REGISTRO Y FILTROS…";
-  people=Array.isArray(personajesAsignados)?personajesAsignados.slice():[];
+  // Este IIFE está fuera de cargarDatosCitizenNet y no puede leer sus variables locales.
+  people=[];
   fillPeople();
   const paidIds=buildFichaRecords();
   refresh();
   message.textContent="HISTORIAL DE FICHAS CARGADO; CONSULTANDO REGISTROS COMPLEMENTARIOS…";
-  if(!esDM){message.textContent="ACCESO EXCLUSIVO DEL ARQUITECTO.";return;}
+  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+  if(authError||!user){message.textContent="INICIA SESIÓN PARA CONSULTAR EL REGISTRO.";return;}
+  const {data:profile,error:profileError}=await supabaseClient.from("perfiles").select("rol").eq("id",user.id).maybeSingle();
+  if(profileError||profile?.rol!=="dm"){message.textContent="ACCESO EXCLUSIVO DEL ARQUITECTO.";return;}
   const queries=[
    ["personajes",supabaseClient.from("personajes").select("id,nombre_clave,nombre_jugador,es_pnj,archivado_en,ficha").order("nombre_clave")],
    ["equipo",supabaseClient.from("movimientos_equipo").select("id,fecha,tipo,origen_personaje_id,destino_tipo,destino_personaje_id,objeto,monto,motivo").order("fecha",{ascending:false}).limit(1000)],

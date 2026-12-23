@@ -1,5 +1,5 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.2  
+**Versión:** 1.3 
 **Corte documental actualizado:** 23 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  

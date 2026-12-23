@@ -488,8 +488,10 @@ header nav button:disabled {
 
         <div id="estado-economico" hidden>
             <details>
-                <summary>HISTORIAL DE SERVICIOS Y OBLIGACIONES DEVENGADOS</summary>
+                <summary>SERVICIOS ACTIVOS Y OBLIGACIONES EN MORA</summary>
+                <p class="item-info">Aquí aparecen las deudas vencidas disponibles para liquidar. Las obligaciones pendientes aún no vencidas y el historial completo se consultan en Citizen.</p>
                 <div id="suscripciones-personaje"></div>
+                <h3>DEUDAS EN MORA // DISPONIBLES PARA LIQUIDAR</h3>
                 <div id="obligaciones-personaje"></div>
             </details>
         </div>
@@ -1446,6 +1448,19 @@ cargarTienda().finally(() => {
 
         listaObligaciones.replaceChildren();
         const obligaciones = obligacionesResult.data || [];
+        const catalogoVida = window.nightXityGastosVida || {};
+        const catalogoCompleto = [
+            ...(catalogoVida.gastos_obligatorios || []),
+            ...(catalogoVida.gastos_opcionales || []),
+            ...(catalogoVida.viviendas || []),
+            ...(catalogoVida.variables || [])
+        ];
+        const nombreGastoVida = gastoId => {
+            const gasto = catalogoCompleto.find(item =>
+                String(item.id || item.gasto_id) === String(gastoId)
+            );
+            return gasto?.descripcion || gasto?.nombre || gastoId;
+        };
         if (obligaciones.length) {
             const idsObligaciones = obligaciones.map(item => item.id);
             const [cargosResult, pagosResult] = await Promise.all([
@@ -1482,7 +1497,7 @@ cargarTienda().finally(() => {
                 const detallePagos = pagosAprobados > 0
                     ? ` - PAGOS APROBADOS ${pagosAprobados.toLocaleString("es-MX")}`
                     : "";
-                detalle.textContent = `${obligacion.gasto_id} // DEUDA ${Number(obligacion.monto_base).toLocaleString("es-MX")} + MULTA ${Number(obligacion.multa_mora).toLocaleString("es-MX")} + CARGOS ${totalCargos.toLocaleString("es-MX")}${detallePagos} = ${total.toLocaleString("es-MX")} CORPOS`;
+                detalle.textContent = `${nombreGastoVida(obligacion.gasto_id)} // DEUDA ${Number(obligacion.monto_base).toLocaleString("es-MX")} + MULTA ${Number(obligacion.multa_mora).toLocaleString("es-MX")} + CARGOS ${totalCargos.toLocaleString("es-MX")}${detallePagos} = ${total.toLocaleString("es-MX")} CORPOS`;
                 tarjeta.append(detalle);
                 const boton = document.createElement("button");
                 boton.type = "button";
@@ -2272,4 +2287,5 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
+
 

@@ -500,8 +500,7 @@ header nav button:disabled {
         <details id="dm-group-activation" hidden>
             <summary>ACTIVAR COSTOS DE VIDA EN GRUPO // ARQUITECTO</summary>
             <p>Elige varios servicios y, si el personaje aún no tiene vivienda, puedes asignar una primera vivienda. Se validará y cobrará todo en una sola operación; si algo no es válido o el saldo no alcanza, no se aplicará ningún cargo.</p>
-            <h3>SERVICIOS PERIÓDICOS</h3>
-            <div id="dm-group-options" class="dm-group-options">Selecciona una ficha para cargar sus opciones.</div>
+            <p class="item-info">Selecciona servicios en el catálogo de arriba. Aquí verás el resumen antes de confirmar el primer cobro.</p>
             <div id="dm-group-selection-summary" aria-live="polite">
                 <h4>RESUMEN DE ACTIVACIÓN</h4>
                 <p class="dm-group-empty">Aún no has seleccionado servicios.</p>
@@ -1111,7 +1110,6 @@ cargarTienda().finally(() => {
     const saldoResumenPersonaje = document.getElementById("tienda-saldo");
     const destinoCompraDM = document.getElementById("dm-purchase-target");
     const activacionGrupoDM = document.getElementById("dm-group-activation");
-    const opcionesGrupoDM = document.getElementById("dm-group-options");
     const selectorViviendaGrupoDM = document.getElementById("dm-group-housing");
     const notaViviendaGrupoDM = document.getElementById("dm-group-housing-note");
     const totalGrupoDM = document.getElementById("dm-group-total");
@@ -1119,6 +1117,7 @@ cargarTienda().finally(() => {
     const botonGrupoDM = document.getElementById("dm-group-submit");
     const mensajeGrupoDM = document.getElementById("dm-group-activation-message");
     let usuarioEsDM = false;
+    const serviciosGrupoSeleccionadosDM = new Set();
 
     function actualizarResumenPersonaje(personajeId, ficha) {
         if (!personajeId) {
@@ -1174,21 +1173,20 @@ cargarTienda().finally(() => {
             ...(gastos.gastos_obligatorios || []),
             ...(gastos.gastos_opcionales || [])
         ];
-        const seleccionados = [...opcionesGrupoDM.querySelectorAll('input[name="dm-group-service"]:checked')];
-        const totalServicios = seleccionados.reduce((total, input) => {
-            const gasto = disponibles.find(item => item.id === input.value);
-            return total + Number(gasto?.costo || 0);
-        }, 0);
+        const seleccionados = [...serviciosGrupoSeleccionadosDM]
+            .map(id => disponibles.find(item => item.id === id))
+            .filter(Boolean);
+        const totalServicios = seleccionados.reduce(
+            (total, gasto) => total + Number(gasto?.costo || 0),
+            0
+        );
         const vivienda = (gastos.viviendas || []).find(item => item.id === selectorViviendaGrupoDM.value);
         const costoVivienda = vivienda ? Number(vivienda.costo_por_persona ?? vivienda.costo ?? 0) : 0;
         const total = totalServicios + costoVivienda;
         totalGrupoDM.textContent = `${total.toLocaleString("es-MX")} CORPOS`;
 
-        const resumen = document.createElement("div");
         const conceptos = document.createElement("ul");
-        seleccionados.forEach(input => {
-            const gasto = disponibles.find(item => item.id === input.value);
-            if (!gasto) return;
+        seleccionados.forEach(gasto => {
             const li = document.createElement("li");
             const frecuencia = gasto.frecuencia === "mensual" ? "cada 42 días" : "cada día";
             li.textContent = `${gasto.nombre} — ${Number(gasto.costo || 0).toLocaleString("es-MX")} CORPOS de primer cobro; después ${frecuencia}.`;
@@ -1218,39 +1216,17 @@ cargarTienda().finally(() => {
         activacionGrupoDM.hidden = false;
         const gastos = window.nightXityGastosVida || {};
         const gruposPeriodicos = [
-            ["OBLIGATORIOS", gastos.gastos_obligatorios || []],
-            ["OPCIONALES", gastos.gastos_opcionales || []]
-        ].map(([nombre, lista]) => [nombre, lista.filter(gasto => ["mensual", "diaria"].includes(gasto.frecuencia))]);
+            ...(gastos.gastos_obligatorios || []),
+            ...(gastos.gastos_opcionales || [])
+        ].filter(gasto => ["mensual", "diaria"].includes(gasto.frecuencia));
         const estados = new Map((suscripciones || []).map(item => [item.gasto_id, item.estado]));
-        const disponibles = gruposPeriodicos.flatMap(([, lista]) => lista).filter(gasto => !estados.has(gasto.id));
-
-        opcionesGrupoDM.replaceChildren();
-        if (!personajeId) {
-            opcionesGrupoDM.textContent = "Selecciona una ficha para cargar sus opciones.";
-        } else if (!disponibles.length) {
-            opcionesGrupoDM.textContent = "No hay servicios nuevos para activar. Los servicios suspendidos deben reactivarse por separado para liquidar su deuda.";
-        } else {
-            gruposPeriodicos.forEach(([nombre, lista]) => {
-                const listaDisponible = lista.filter(gasto => !estados.has(gasto.id));
-                if (!listaDisponible.length) return;
-                const titulo = document.createElement("h4");
-                titulo.textContent = nombre;
-                opcionesGrupoDM.append(titulo);
-                listaDisponible.forEach(gasto => {
-                    const fila = document.createElement("label");
-                    fila.className = "dm-group-option";
-                    const check = document.createElement("input");
-                    check.type = "checkbox";
-                    check.name = "dm-group-service";
-                    check.value = gasto.id;
-                    check.addEventListener("change", actualizarTotalGrupoDM);
-                    const texto = document.createElement("span");
-                    const frecuencia = gasto.frecuencia === "mensual" ? "42 DÍAS" : "DIARIO";
-                    texto.textContent = `${gasto.nombre} — ${Number(gasto.costo).toLocaleString("es-MX")} CORPOS / ${frecuencia}`;
-                    fila.append(check, texto);
-                    opcionesGrupoDM.append(fila);
-                });
-            });
+        const idsDisponibles = new Set(
+            personajeId
+                ? gruposPeriodicos.filter(gasto => !estados.has(gasto.id)).map(gasto => gasto.id)
+                : []
+        );
+        for (const id of serviciosGrupoSeleccionadosDM) {
+            if (!idsDisponibles.has(id)) serviciosGrupoSeleccionadosDM.delete(id);
         }
 
         selectorViviendaGrupoDM.replaceChildren(new Option("SIN VIVIENDA EN ESTA OPERACIÓN", ""));
@@ -1299,7 +1275,7 @@ cargarTienda().finally(() => {
             mensajeGrupoDM.classList.add("error");
             return;
         }
-        const gastoIds = [...opcionesGrupoDM.querySelectorAll('input[name="dm-group-service"]:checked')].map(input => input.value);
+        const gastoIds = [...serviciosGrupoSeleccionadosDM];
         const viviendaId = selectorViviendaGrupoDM.disabled ? "" : selectorViviendaGrupoDM.value;
         if (!gastoIds.length && !viviendaId) {
             mensajeGrupoDM.textContent = "Selecciona uno o más servicios, o una primera vivienda.";
@@ -1431,11 +1407,18 @@ cargarTienda().finally(() => {
                         event.stopImmediatePropagation();
                         activacionGrupoDM.open = true;
                         if (boton.dataset.source === "vivienda") {
-                            selectorViviendaGrupoDM.value = boton.dataset.id;
+                            selectorViviendaGrupoDM.value = selectorViviendaGrupoDM.value === boton.dataset.id ? "" : boton.dataset.id;
+                        } else if (serviciosGrupoSeleccionadosDM.has(boton.dataset.id)) {
+                            serviciosGrupoSeleccionadosDM.delete(boton.dataset.id);
                         } else {
-                            const casilla = opcionesGrupoDM.querySelector(`input[name="dm-group-service"][value="${CSS.escape(boton.dataset.id)}"]`);
-                            if (casilla) casilla.checked = true;
+                            serviciosGrupoSeleccionadosDM.add(boton.dataset.id);
                         }
+                        const seleccionado = boton.dataset.source === "vivienda"
+                            ? selectorViviendaGrupoDM.value === boton.dataset.id
+                            : serviciosGrupoSeleccionadosDM.has(boton.dataset.id);
+                        boton.classList.toggle("selected", seleccionado);
+                        boton.setAttribute("aria-pressed", String(seleccionado));
+                        boton.textContent = seleccionado ? "SELECCIONADO · QUITAR" : "ELEGIR PARA ACTIVAR EN GRUPO";
                         actualizarTotalGrupoDM();
                         activacionGrupoDM.scrollIntoView({ behavior: "smooth", block: "center" });
                     }, true);
@@ -1444,38 +1427,7 @@ cargarTienda().finally(() => {
             });
             await cargarActivacionGrupoDM(personajeId, suscripciones);
 
-            const detalleCatalogoVida = [...document.querySelectorAll("details")].find(detalle =>
-                detalle.querySelector(":scope > summary")?.textContent.trim() === "SERVICIOS Y GASTOS DISPONIBLES"
-            );
-            const contenidoCatalogoVida = detalleCatalogoVida?.querySelector(":scope > .category-content");
-            if (contenidoCatalogoVida) {
-                const categoriasAgrupadas = new Set(["VIVIENDAS", "OBLIGATORIOS", "OPCIONALES"]);
-                [...contenidoCatalogoVida.children]
-                    .filter(nodo => nodo.tagName === "DETAILS")
-                    .forEach(categoria => {
-                        const titulo = categoria.querySelector(":scope > summary")?.textContent.trim();
-                        if (categoriasAgrupadas.has(titulo)) categoria.hidden = true;
-                    });
 
-                if (!contenidoCatalogoVida.querySelector("[data-dm-group-catalog-note]")) {
-                    const nota = document.createElement("p");
-                    nota.className = "item-info";
-                    nota.dataset.dmGroupCatalogNote = "true";
-                    nota.textContent = "Viviendas y servicios periódicos se activan desde un único panel para evitar duplicar opciones. Variables y eventos permanecen disponibles en este catálogo.";
-
-                    const enlace = document.createElement("a");
-                    enlace.href = "#dm-group-activation";
-                    enlace.className = "page-nav";
-                    enlace.textContent = "IR A ACTIVAR COSTOS DE VIDA";
-                    enlace.addEventListener("click", event => {
-                        event.preventDefault();
-                        activacionGrupoDM.open = true;
-                        activacionGrupoDM.scrollIntoView({ behavior: "smooth", block: "start" });
-                    });
-
-                    contenidoCatalogoVida.prepend(enlace, nota);
-                }
-            }
         }
 
         listaServicios.replaceChildren();
@@ -1688,6 +1640,7 @@ cargarTienda().finally(() => {
             actualizarDestinoCompraDM();
             if (!selectorPersonaje.dataset.dmListenerAttached) {
                 selectorPersonaje.addEventListener("change", async () => {
+                    serviciosGrupoSeleccionadosDM.clear();
                     if (!selectorPersonaje.value) localStorage.removeItem("nightXity_personaje_dm_activo");
                     else localStorage.setItem("nightXity_personaje_dm_activo", selectorPersonaje.value);
                     actualizarDestinoCompraDM();
@@ -2322,6 +2275,7 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
+
 
 
 

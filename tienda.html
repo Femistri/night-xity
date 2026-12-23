@@ -489,7 +489,8 @@ header nav button:disabled {
         <div id="estado-economico" hidden>
             <details>
                 <summary>SERVICIOS ACTIVOS Y OBLIGACIONES EN MORA</summary>
-                <p class="item-info">Aquí aparecen las deudas vencidas disponibles para liquidar. Las obligaciones pendientes aún no vencidas y el historial completo se consultan en Citizen.</p>
+                <p class="item-info">Aquí aparecen los servicios de esta ficha y las deudas vencidas disponibles para liquidar. Las obligaciones pendientes aún no vencidas y el historial completo se consultan en Citizen.</p>
+                <h3>SERVICIOS ACTIVOS Y SUSPENDIDOS</h3>
                 <div id="suscripciones-personaje"></div>
                 <h3>DEUDAS EN MORA // DISPONIBLES PARA LIQUIDAR</h3>
                 <div id="obligaciones-personaje"></div>
@@ -1400,6 +1401,20 @@ cargarTienda().finally(() => {
             }
         });
 
+        const catalogoVida = window.nightXityGastosVida || {};
+        const catalogoCompleto = [
+            ...(catalogoVida.gastos_obligatorios || []),
+            ...(catalogoVida.gastos_opcionales || []),
+            ...(catalogoVida.viviendas || []),
+            ...(catalogoVida.variables || [])
+        ];
+        const nombreGastoVida = gastoId => {
+            const gasto = catalogoCompleto.find(item =>
+                String(item.id || item.gasto_id) === String(gastoId)
+            );
+            return gasto?.descripcion || gasto?.nombre || gastoId;
+        };
+
         if (usuarioEsDM) {
             document.querySelectorAll('.select-item[data-source="gasto-vida"], .select-item[data-source="vivienda"]').forEach(boton => {
                 const esServicioPeriodico = ["obligatorio", "opcional"].includes(boton.dataset.grupo) && ["mensual", "diaria"].includes(boton.dataset.frequency);
@@ -1428,6 +1443,39 @@ cargarTienda().finally(() => {
                 }
             });
             await cargarActivacionGrupoDM(personajeId, suscripciones);
+
+            const detalleCatalogoVida = [...document.querySelectorAll("details")].find(detalle =>
+                detalle.querySelector(":scope > summary")?.textContent.trim() === "SERVICIOS Y GASTOS DISPONIBLES"
+            );
+            const contenidoCatalogoVida = detalleCatalogoVida?.querySelector(":scope > .category-content");
+            if (contenidoCatalogoVida) {
+                const categoriasAgrupadas = new Set(["VIVIENDAS", "OBLIGATORIOS", "OPCIONALES"]);
+                [...contenidoCatalogoVida.children]
+                    .filter(nodo => nodo.tagName === "DETAILS")
+                    .forEach(categoria => {
+                        const titulo = categoria.querySelector(":scope > summary")?.textContent.trim();
+                        if (categoriasAgrupadas.has(titulo)) categoria.hidden = true;
+                    });
+
+                if (!contenidoCatalogoVida.querySelector("[data-dm-group-catalog-note]")) {
+                    const nota = document.createElement("p");
+                    nota.className = "item-info";
+                    nota.dataset.dmGroupCatalogNote = "true";
+                    nota.textContent = "Viviendas y servicios periódicos se activan desde un único panel para evitar duplicar opciones. Variables y eventos permanecen disponibles en este catálogo.";
+
+                    const enlace = document.createElement("a");
+                    enlace.href = "#dm-group-activation";
+                    enlace.className = "page-nav";
+                    enlace.textContent = "IR A ACTIVAR COSTOS DE VIDA";
+                    enlace.addEventListener("click", event => {
+                        event.preventDefault();
+                        activacionGrupoDM.open = true;
+                        activacionGrupoDM.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
+
+                    contenidoCatalogoVida.prepend(enlace, nota);
+                }
+            }
         }
 
         listaServicios.replaceChildren();
@@ -1441,26 +1489,13 @@ cargarTienda().finally(() => {
                 const siguiente = item.proximo_cobro
                     ? " // PRÓXIMO CICLO: " + new Date(item.proximo_cobro).toLocaleString("es-MX", { timeZone: "America/Cancun" })
                     : "";
-                fila.textContent = `${item.gasto_id} // ${item.estado.toUpperCase()} // ${Number(item.costo).toLocaleString("es-MX")} CORPOS${siguiente}`;
+                fila.textContent = `${nombreGastoVida(item.gasto_id)} // ${item.estado.toUpperCase()} // ${Number(item.costo).toLocaleString("es-MX")} CORPOS${siguiente}`;
                 listaServicios.append(fila);
             });
         }
 
         listaObligaciones.replaceChildren();
         const obligaciones = obligacionesResult.data || [];
-        const catalogoVida = window.nightXityGastosVida || {};
-        const catalogoCompleto = [
-            ...(catalogoVida.gastos_obligatorios || []),
-            ...(catalogoVida.gastos_opcionales || []),
-            ...(catalogoVida.viviendas || []),
-            ...(catalogoVida.variables || [])
-        ];
-        const nombreGastoVida = gastoId => {
-            const gasto = catalogoCompleto.find(item =>
-                String(item.id || item.gasto_id) === String(gastoId)
-            );
-            return gasto?.descripcion || gasto?.nombre || gastoId;
-        };
         if (obligaciones.length) {
             const idsObligaciones = obligaciones.map(item => item.id);
             const [cargosResult, pagosResult] = await Promise.all([
@@ -2287,5 +2322,6 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
+
 
 

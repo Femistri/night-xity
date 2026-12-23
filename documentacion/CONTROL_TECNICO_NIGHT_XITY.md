@@ -1,6 +1,6 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.0  
-**Corte documental:** 15 de diciembre de 2026  
+**Versión:** 1.2  
+**Corte documental actualizado:** 23 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
 **Supabase:** `mxolzgerwrzeqcfmsxaa`
@@ -370,6 +370,8 @@ Después se elige un solo pendiente, se cambia una sola función/bloque y se ver
 
 ---
 
+---
+
 # ACTUALIZACIÓN DE CONTROL — 20 DICIEMBRE 2026
 
 **Estado consolidado a:** 20 de diciembre de 2026, 19:48 UTC  
@@ -447,3 +449,125 @@ Se conservan los estados y evidencias de las secciones 4 y 5 del documento base:
 ## G. Regla de trabajo
 
 Una fase → una función → un cambio → commit/publicación → verificación → siguiente cambio. Registrar por separado: código guardado en GitHub, migración aplicada en Supabase, página visible en GitHub Pages y prueba funcional. No declarar cerrado un flujo solo porque el HTML tenga controles o el commit exista.
+
+---
+
+# ACTUALIZACIÓN DE CONTROL — 23 DICIEMBRE 2026
+
+**Versión documental:** 1.2  
+**Estado consolidado a:** 23 de diciembre de 2026, 03:22 UTC  
+**Alcance de esta actualización:** commits recientes de GitHub, estado aplicado de migraciones Supabase, capturas aportadas por el usuario y auditoría de asociación de datos de personajes. Esta actualización no ejecutó cobros, no modificó datos de juego y no publicó cambios.
+
+## H. Checkpoint verificable posterior al 20 de diciembre
+
+### H.1 Versiones de GitHub observadas
+
+En el historial reciente del repositorio `Femistri/night-xity` se observaron estos commits:
+
+| Archivo | Commit | Evidencia disponible |
+|---|---|---|
+| `dm_movimientos.html` | `0f9d2a323e7df0bc1bb1cd536d54f634391e46e9` | Actualización del 23 dic 2026, 02:29 UTC. El archivo se consultó en la rama predeterminada del repositorio. |
+| `tienda.html` | `6e448d830b688bd8ff3e6a2c63b86ad66230614d` | Actualización del 23 dic 2026, 02:57 UTC. El archivo se consultó en la rama predeterminada del repositorio. |
+
+La existencia de estos commits demuestra que los archivos se guardaron en GitHub. Las capturas recientes del usuario aportan evidencia de que la página publicada mostró los resultados señalados abajo. No usar el commit, por sí solo, como prueba de que cada flujo funciona.
+
+### H.2 Registro global de movimientos
+
+**Estado: VERIFICADO EN LA VISTA PUBLICADA, según captura del usuario.**
+
+- El registro global dejó de quedarse en `CARGANDO…`.
+- La captura muestra 700 movimientos, los totales de ingresos y egresos, selector de personajes y filtros por tipo y personaje.
+- La interfaz informa 28 personajes consultados.
+- El registro sigue siendo de solo lectura.
+- No se hizo una segunda prueba de cada combinación de filtros ni se verificó en este checkpoint cada origen de movimiento por separado. No describirlo como auditoría contable exhaustiva.
+
+Actualizar la sección 4.6: la verificación funcional básica del registro global ya no está pendiente. Mantener como límite la comprobación detallada de cobertura y duplicados si aparece un fallo concreto.
+
+### H.3 Cargos DM, variables, eventos, servicios y vivienda
+
+**Estado: IMPLEMENTADO EN EL FLUJO PUBLICADO; usuario confirmó que el flujo funciona.**
+
+- Los cargos iniciados por el Arquitecto pueden llevar el saldo a negativo según la regla acordada; esto no altera el flujo de pago de obligaciones desde el saldo del jugador, que continúa sujeto a fondos disponibles.
+- Variables y eventos se incorporaron al flujo de activación/registro del Arquitecto. El botón independiente `REGISTRAR CARGO DIRECTO` se eliminó para evitar que pareciera una acción funcional separada cuando el cobro se efectuaba con el botón agrupado.
+- El botón principal visible es `ACTIVAR SERVICIOS Y VIVIENDA SELECCIONADOS`; procesa las opciones admitidas y presenta confirmación antes de aplicar la operación.
+- Se conservan las validaciones y el registro de movimientos. Una operación agrupada debe completarse entera o no aplicarse.
+- La migración `20261220221346` (`dm_direct_variable_event_charges`) figura aplicada en Supabase.
+- La migración `20261220225641` (`dm_allow_negative_living_cost_activation`) figura aplicada en Supabase.
+- Los cambios de presentación se realizaron en GitHub; las migraciones anteriores son evidencia separada del estado del backend.
+
+No volver a plantear la integración visual general como pendiente. Reabrirla solo ante un error reproducible en el flujo publicado.
+
+### H.4 Cancelación de un servicio opcional
+
+**Estado: PROBADO POR CAPTURA DEL USUARIO.**
+
+- `Reserva por inflación` aparece como `CANCELADA` después de confirmar la cancelación.
+- La interfaz deja de ofrecer acciones para esa suscripción cancelada.
+- El mensaje de confirmación indicaba que no habría cobros futuros y que se conservarían obligaciones e historial existentes.
+- La migración `20261215022756` (`gestionar_cancelaciones_gastos_vida`) figura aplicada en Supabase.
+- La evidencia confirma el caso de Reserva por inflación. No implica una prueba individual de cancelación para todos los servicios del catálogo.
+
+Marcar el flujo básico de cancelación opcional como cerrado. No volver a solicitar que se cancele de nuevo ese servicio para demostrarlo.
+
+### H.5 Asociación de obligaciones y pagos a personajes
+
+**Estado: AUDITORÍA DE ASOCIACIÓN COMPLETADA EN SOLO LECTURA.**
+
+La cuenta del jugador asociada a Toques tiene tres fichas asignadas: Cyanura, Inesa y Toques. La consulta de `asignaciones` y las consultas por `personaje_id` confirmaron la siguiente distribución de obligaciones:
+
+| Personaje | Obligaciones encontradas en el corte | Resultado |
+|---|---:|---|
+| Cyanura | 4 | Todas estaban en estado `liquidada`. |
+| Inesa | 0 | No se encontraron obligaciones registradas. |
+| Toques | 2 | Una de vivienda VIV-002 y una CV-025, ambas en mora en el corte. |
+
+Para Toques, el pago aprobado de 95 CORPOS está asociado a la obligación CV-025, ID `2e202487-f261-4db3-a63d-a34c89aa8948`. Su cálculo registrado era 3,250 de monto base + 2,145 de mora − 95 de pagos aprobados = **5,300 CORPOS pendientes**. La vivienda VIV-002 mostraba 175 de monto base + 115.50 de mora = **290.50 CORPOS pendientes**.
+
+Esto confirma que el pago de 95 CORPOS no aparece asociado a otra ficha. La auditoría verificó las relaciones almacenadas y las consultas publicadas; no ejecutó un pago ni hizo una prueba de interfaz en todas las fichas.
+
+En `citizen.html`, la carga individual de obligaciones, pagos, solicitudes, suscripciones e ingresos filtra por el ID del personaje activo. `tienda.html` carga ficha, suscripciones y obligaciones del ID seleccionado. `dm_movimientos.html` fija el personaje activo mediante selector y contexto guardado. Esto respalda la separación de datos en los flujos revisados.
+
+**Límite de UX:** la auditoría confirmó asociación por ID y contexto del personaje seleccionado. No evaluó si cada renglón de obligación muestra por sí solo el nombre del propietario en todas las vistas. Tratar cualquier mejora de etiqueta como una revisión de presentación, no como un error de asociación ya demostrado.
+
+### H.6 Saldo de obligaciones en Tienda y Citizen
+
+El código actual de Citizen suma monto base, mora, cargos de reconexión y cargos adicionales, y resta solo pagos aprobados asociados a los IDs de las obligaciones del personaje activo. Tienda consulta las obligaciones en mora del personaje seleccionado. La actualización de `tienda.html` figura en el commit `6e448d830b688bd8ff3e6a2c63b86ad66230614d`.
+
+La evidencia del corte confirma la asociación del pago de Toques en Supabase y que el código de Citizen contempla pagos aprobados. No se hizo aquí una nueva sesión de navegador autenticada para comparar, campo por campo, los saldos visibles en Tienda y Citizen. Si vuelve a aparecer una diferencia, comparar el mismo personaje, la misma obligación y el estado del pago antes de cambiar código.
+
+## I. Revisión de prioridades anteriores
+
+### I.1 Cerradas o verificadas desde el checkpoint anterior
+
+- Recuperación básica del registro global de movimientos y del selector de personajes.
+- Integración del flujo DM para activar servicios/vivienda y registrar variables/eventos mediante la acción visible acordada.
+- Permitir saldo negativo para cargos de activación iniciados por DM, con migración aplicada.
+- Cancelación de Reserva por inflación, conservando las obligaciones e historial existentes.
+- Auditoría de asociación por personaje de las obligaciones de Toques, Cyanura e Inesa y del pago aprobado de 95 CORPOS.
+
+### I.2 Pendientes que requieren una verificación dirigida antes de marcarse cerrados
+
+1. **Bandeja global de gastos variables del Arquitecto:** comprobar en la vista publicada que una solicitud de otro personaje se carga, se identifica con el propietario correcto y puede aprobarse o rechazarse por su flujo existente. No generar cargos reales de juego para probarlo; usar una solicitud ya existente o revisar código/consultas en modo lectura.
+2. **Propietario visible en obligaciones:** comprobar si el contexto de personaje activo basta para que el jugador identifique el dueño de cada renglón. No se detectó mezcla de datos; la pregunta pendiente es solo de claridad visual.
+3. **Persistencia de navegación después de operar:** el documento base la marcó como pendiente, pero este checkpoint no volvió a probar recargas, submenús y posición de página. No declararla cerrada ni pedir repetirla sin una operación real o evidencia nueva.
+4. **Seguridad:** se mantienen los límites de evidencia de la sección 5. No hay un inventario exhaustivo nuevo de funciones ni un cierre documentado de advertencias del asesor.
+
+### I.3 Condición de los cargos periódicos
+
+El usuario confirmó que el cobro recurrente funciona y que los siguientes ciclos dependen del paso del tiempo. No programar pruebas que creen cobros adicionales. Revisar solo cuando llegue el ciclo siguiente o aparezca un fallo nuevo en el historial.
+
+## J. Próximo paso recomendado
+
+La próxima revisión concreta es una inspección de solo lectura de la **bandeja global de gastos variables del Arquitecto**, enfocada en la atribución al personaje propietario y en la ruta de resolución. Evitar generar nuevas solicitudes o cargos de prueba si ya existe una solicitud utilizable.
+
+Si esa revisión no encuentra un fallo, registrar la bandeja como verificada y continuar con la revisión de claridad del propietario en obligaciones. No repetir la auditoría de asociación ya completada ni pedir al usuario que vuelva a cancelar Reserva por inflación o a ejecutar el pago de 95 CORPOS.
+
+## K. Historial documental actualizado
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 15 dic 2026 | Consolidación original de avances, auditorías, decisiones, incidentes y prioridades recuperadas de las sesiones del 9–15 dic 2026. |
+| 1.1 | 20 dic 2026 | Integración del contexto de Consola DM, capturas de organización y ruta inicial de reorganización. |
+| 1.2 | 23 dic 2026 | Registro de verificación básica del movimiento global, migraciones de cargos DM y saldo negativo, cancelación de Reserva por inflación, commits recientes y auditoría de obligaciones/pagos por personaje. |
+
+---

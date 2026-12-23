@@ -1447,25 +1447,42 @@ cargarTienda().finally(() => {
         listaObligaciones.replaceChildren();
         const obligaciones = obligacionesResult.data || [];
         if (obligaciones.length) {
-            const cargosResult = await supabaseClient.from("cargos_reactivacion")
-                .select("obligacion_id,tipo,monto,multa_mora,estado")
-                .in("obligacion_id", obligaciones.map(item => item.id));
+            const idsObligaciones = obligaciones.map(item => item.id);
+            const [cargosResult, pagosResult] = await Promise.all([
+                supabaseClient.from("cargos_reactivacion")
+                    .select("obligacion_id,tipo,monto,multa_mora,estado")
+                    .in("obligacion_id", idsObligaciones),
+                supabaseClient.from("pagos_obligaciones")
+                    .select("obligacion_id,monto,estado")
+                    .in("obligacion_id", idsObligaciones)
+            ]);
             if (cargosResult.error) throw new Error("No se pudieron consultar los cargos de reactivación: " + cargosResult.error.message);
+            if (pagosResult.error) throw new Error("No se pudieron consultar los pagos de obligaciones: " + pagosResult.error.message);
             const cargosPorObligacion = new Map();
             (cargosResult.data || []).forEach(cargo => {
                 const cargos = cargosPorObligacion.get(cargo.obligacion_id) || [];
                 cargos.push(cargo);
                 cargosPorObligacion.set(cargo.obligacion_id, cargos);
             });
+            const pagosAprobadosPorObligacion = new Map();
+            (pagosResult.data || []).filter(pago => pago.estado === "aprobado").forEach(pago => {
+                const acumulado = pagosAprobadosPorObligacion.get(pago.obligacion_id) || 0;
+                pagosAprobadosPorObligacion.set(pago.obligacion_id, acumulado + Number(pago.monto || 0));
+            });
 
             obligaciones.forEach(obligacion => {
                 const cargos = cargosPorObligacion.get(obligacion.id) || [];
                 const totalCargos = cargos.reduce((total, cargo) => total + Number(cargo.monto) + Number(cargo.multa_mora), 0);
-                const total = Number(obligacion.monto_base) + Number(obligacion.multa_mora) + totalCargos;
+                const pagosAprobados = pagosAprobadosPorObligacion.get(obligacion.id) || 0;
+                const totalBruto = Number(obligacion.monto_base) + Number(obligacion.multa_mora) + totalCargos;
+                const total = Math.max(0, totalBruto - pagosAprobados);
                 const tarjeta = document.createElement("div");
                 tarjeta.className = "deuda";
                 const detalle = document.createElement("p");
-                detalle.textContent = `${obligacion.gasto_id} // DEUDA ${Number(obligacion.monto_base).toLocaleString("es-MX")} + MULTA ${Number(obligacion.multa_mora).toLocaleString("es-MX")} + CARGOS ${totalCargos.toLocaleString("es-MX")} = ${total.toLocaleString("es-MX")} CORPOS`;
+                const detallePagos = pagosAprobados > 0
+                    ? ` - PAGOS APROBADOS ${pagosAprobados.toLocaleString("es-MX")}`
+                    : "";
+                detalle.textContent = `${obligacion.gasto_id} // DEUDA ${Number(obligacion.monto_base).toLocaleString("es-MX")} + MULTA ${Number(obligacion.multa_mora).toLocaleString("es-MX")} + CARGOS ${totalCargos.toLocaleString("es-MX")}${detallePagos} = ${total.toLocaleString("es-MX")} CORPOS`;
                 tarjeta.append(detalle);
                 const boton = document.createElement("button");
                 boton.type = "button";
@@ -2255,3 +2272,4 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
+

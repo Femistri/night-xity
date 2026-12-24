@@ -50,6 +50,8 @@
         #dm-group-selection-summary { margin:16px 0; padding:14px; border:1px solid #444; border-left:3px solid #00ff9c; background:#101010; }
         #dm-group-submit:disabled { cursor:not-allowed; opacity:.58; }
         #dm-group-submit-note { margin:8px 0 12px; line-height:1.5; }
+        #dm-group-bottom-action { margin-top:18px; padding-top:14px; border-top:1px solid #333; }
+        #dm-group-bottom-action[hidden] { display:none; }
         #dm-group-selection-summary h4 { margin:0 0 10px; color:#00ff9c; letter-spacing:1px; }
         #dm-group-selection-summary ul { margin:0; padding-left:20px; color:#ddd; }
         #dm-group-selection-summary li { margin:6px 0; line-height:1.45; }
@@ -515,8 +517,6 @@ header nav button:disabled {
                 <p id="dm-group-housing-note" class="item-info">Solo se puede asignar si la ficha no tiene una vivienda activa, suspendida ni pendiente.</p>
             </div>
             <div id="dm-group-total-line"><strong>TOTAL DEL PRIMER COBRO: <span id="dm-group-total">0 CORPOS</span></strong><div class="item-info">Este es el cargo único de activación. Los servicios periódicos generarán cobros posteriores según su frecuencia.</div></div>
-            <p id="dm-group-submit-note" class="item-info" role="status">Elige un servicio periódico o una primera vivienda disponible para habilitar esta operación. Las variables y los eventos no entran en el cargo grupal.</p>
-            <button id="dm-group-submit" type="button" disabled>ACTIVAR Y COBRAR EN GRUPO</button>
             <div id="dm-group-activation-message" role="status" aria-live="polite"></div>
         </details>
 
@@ -616,6 +616,10 @@ header nav button:disabled {
                 NINGÚN PRODUCTO SELECCIONADO.
             </div>
             <div id="compra-mensaje" role="status" aria-live="polite"></div>
+            <div id="dm-group-bottom-action" hidden>
+                <p id="dm-group-submit-note" class="item-info" role="status">Elige un servicio periódico o una primera vivienda disponible para habilitar esta operación. Las variables y los eventos no entran en el cargo grupal.</p>
+                <button id="dm-group-submit" type="button" disabled>ACTIVAR Y COBRAR EN GRUPO</button>
+            </div>
 
         </section>
 </main>
@@ -1226,6 +1230,8 @@ cargarTienda().finally(() => {
     async function cargarActivacionGrupoDM(personajeId, suscripciones) {
         if (!usuarioEsDM || !activacionGrupoDM) return;
         activacionGrupoDM.hidden = false;
+        const accionesGrupoDM = document.getElementById("dm-group-bottom-action");
+        if (accionesGrupoDM) accionesGrupoDM.hidden = false;
         const gastos = window.nightXityGastosVida || {};
         const gruposPeriodicos = [
             ...(gastos.gastos_obligatorios || []),

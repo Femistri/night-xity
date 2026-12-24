@@ -909,7 +909,7 @@ const objetos =
                 boton.dataset.selectionHandlerAttached = "true";
                 boton.addEventListener("click", () => {
                     const seleccionadosActuales = Array.from(
-                        document.querySelectorAll(".select-item.selected")
+                        document.querySelectorAll('.select-item.selected:not([data-group-jump-handler-attached="true"])')
                     );
                     const esServicioRecurrente = elemento =>
                         elemento.dataset.source === "gasto-vida" &&
@@ -986,7 +986,7 @@ selectedProducts.addEventListener("click", evento => {
             if (!evento.target.closest(".select-item")) return;
 
                     const seleccionados = Array.from(
-                        document.querySelectorAll(".select-item.selected")
+                        document.querySelectorAll('.select-item.selected:not([data-group-jump-handler-attached="true"])')
                     );
 
                     if (!seleccionados.length) {
@@ -1876,7 +1876,7 @@ cargarTienda().finally(() => {
             }
 
             const seleccionados = Array.from(
-                document.querySelectorAll(".select-item.selected")
+                document.querySelectorAll('.select-item.selected:not([data-group-jump-handler-attached="true"])')
             );
 
             if (!seleccionados.length) {
@@ -2085,7 +2085,7 @@ cargarTienda().finally(() => {
             mensajeCompra.classList.add("error");
         } finally {
             boton.disabled = false;
-            const selecciones = [...document.querySelectorAll(".select-item.selected")];
+            const selecciones = [...document.querySelectorAll('.select-item.selected:not([data-group-jump-handler-attached="true"])')];
             const sonPeriodicos = selecciones.length > 0 && selecciones.every(item =>
                 item.dataset.source === "gasto-vida" &&
                 ["obligatorio", "opcional"].includes(item.dataset.grupo) &&
@@ -2296,6 +2296,7 @@ cargarTienda().finally(() => {
 </body>
 
 </html>
+
 
 
 

@@ -48,6 +48,8 @@
         #dm-group-activation .dm-group-option input { accent-color:#00ff9c; width:18px; height:18px; flex:0 0 auto; }
         #dm-group-activation .dm-group-option span { line-height:1.5; }
         #dm-group-selection-summary { margin:16px 0; padding:14px; border:1px solid #444; border-left:3px solid #00ff9c; background:#101010; }
+        #dm-group-submit:disabled { cursor:not-allowed; opacity:.58; }
+        #dm-group-submit-note { margin:8px 0 12px; line-height:1.5; }
         #dm-group-selection-summary h4 { margin:0 0 10px; color:#00ff9c; letter-spacing:1px; }
         #dm-group-selection-summary ul { margin:0; padding-left:20px; color:#ddd; }
         #dm-group-selection-summary li { margin:6px 0; line-height:1.45; }
@@ -500,7 +502,7 @@ header nav button:disabled {
         <details id="dm-group-activation" hidden>
             <summary>ACTIVAR COSTOS DE VIDA EN GRUPO // ARQUITECTO</summary>
             <p>Elige varios servicios y, si el personaje aún no tiene vivienda, puedes asignar una primera vivienda. Se validará y cobrará todo en una sola operación; si algo no es válido o el saldo no alcanza, no se aplicará ningún cargo.</p>
-            <p class="item-info">Selecciona servicios en el catálogo de arriba. Aquí verás el resumen antes de confirmar el primer cobro.</p>
+            <p class="item-info">Aquí solo se activan servicios periódicos (obligatorios u opcionales) y una primera vivienda cuando la ficha aún no tiene una. Las variables y los eventos se tramitan desde el carrito y requieren aprobación del DM.</p>
             <div id="dm-group-selection-summary" aria-live="polite">
                 <h4>RESUMEN DE ACTIVACIÓN</h4>
                 <p class="dm-group-empty">Aún no has seleccionado servicios.</p>
@@ -513,6 +515,7 @@ header nav button:disabled {
                 <p id="dm-group-housing-note" class="item-info">Solo se puede asignar si la ficha no tiene una vivienda activa, suspendida ni pendiente.</p>
             </div>
             <div id="dm-group-total-line"><strong>TOTAL DEL PRIMER COBRO: <span id="dm-group-total">0 CORPOS</span></strong><div class="item-info">Este es el cargo único de activación. Los servicios periódicos generarán cobros posteriores según su frecuencia.</div></div>
+            <p id="dm-group-submit-note" class="item-info" role="status">Elige un servicio periódico o una primera vivienda disponible para habilitar esta operación. Las variables y los eventos no entran en el cargo grupal.</p>
             <button id="dm-group-submit" type="button" disabled>ACTIVAR Y COBRAR EN GRUPO</button>
             <div id="dm-group-activation-message" role="status" aria-live="polite"></div>
         </details>
@@ -1055,6 +1058,7 @@ selectedProducts.innerHTML =
             ? `EL TOTAL ES EL CARGO INICIAL. DESPUÉS, CADA SERVICIO GENERARÁ SUS COBROS SEGÚN LA PERIODICIDAD INDICADA.`
             : "EL SALDO SE VALIDARÁ EN DUNOXUXA AL CONFIRMAR."}
 </div>
+${esSolicitudVariable || esSolicitudEvento ? `<div class="item-info">Este concepto sigue el flujo de solicitud y aprobación; no se incluye en “Activar y cobrar en grupo”.</div>` : ""}
 
 <button class="buy-button">
     ${esSolicitudVivienda
@@ -1116,6 +1120,7 @@ cargarTienda().finally(() => {
     const resumenSeleccionGrupoDM = document.getElementById("dm-group-selection-summary");
     const botonGrupoDM = document.getElementById("dm-group-submit");
     const mensajeGrupoDM = document.getElementById("dm-group-activation-message");
+    const notaBotonGrupoDM = document.getElementById("dm-group-submit-note");
     let usuarioEsDM = false;
     const serviciosGrupoSeleccionadosDM = new Set();
 
@@ -1209,6 +1214,13 @@ cargarTienda().finally(() => {
             resumenSeleccionGrupoDM.append(vacio);
         }
         botonGrupoDM.disabled = !selectorPersonaje.value || total <= 0;
+        if (notaBotonGrupoDM) {
+            notaBotonGrupoDM.textContent = !selectorPersonaje.value
+                ? "Selecciona primero la ficha que recibirá los servicios."
+                : total <= 0
+                    ? "Elige arriba un servicio periódico o una primera vivienda disponible. Las variables y los eventos se tramitan desde el carrito con aprobación del DM."
+                    : "La selección está lista para activarse en una sola operación.";
+        }
     }
 
     async function cargarActivacionGrupoDM(personajeId, suscripciones) {

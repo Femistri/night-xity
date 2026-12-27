@@ -1,5 +1,5 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.6 
+**Versión:** 1.7 
 **Corte documental actualizado:** 27 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
@@ -812,4 +812,46 @@ Supabase reporta que la protección contra contraseñas filtradas está desactiv
 Referencias:
 - Supabase Password Security: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
 - Supabase Database Linter, aviso authenticated SECURITY DEFINER: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
+
+---
+
+# ACTUALIZACIÓN DE CIERRE — 27 DICIEMBRE 2026 (VERSIÓN 1.7)
+
+## O. Security Advisor y rendimiento: resolución del alcance
+
+### O.1 Protección de contraseñas filtradas
+
+El usuario abrió Supabase → Advisors → Security Advisor, seleccionó Warnings y exportó el resultado. El análisis reporta 42 advertencias: 41 avisos `authenticated_security_definer_function_executable` y 1 aviso `auth_leaked_password_protection`.
+
+En la pantalla de Auth → Email Provider, el interruptor “Prevent use of leaked passwords” aparece verde. Aun así, el Advisor exportado sigue reportando la protección como desactivada. El encabezado del proyecto muestra plan FREE y el control indica que la función solo está disponible en Pro y superiores. Por lo tanto, no se declara habilitada ni se considera resuelto el aviso basándose solo en el color del interruptor.
+
+**Decisión del usuario:** no subir de plan solo para eliminar este aviso; se acepta y documenta como limitación del plan Free. No volver a cambiar el interruptor ni los demás parámetros de contraseña por este motivo. No se cambió Auth desde SQL ni desde herramientas.
+
+### O.2 Avisos de SECURITY DEFINER
+
+Los 41 avisos son las mismas funciones ya inventariadas en N.3 y en el apéndice de seguridad. La inspección de permisos confirma 0 funciones SECURITY DEFINER ejecutables por `anon`. Las 41 llamadas desde `authenticated` tienen guardas internas de sesión, rol o propiedad, o delegan en funciones centrales protegidas; el helper de fecha es de solo cálculo. El aviso de lint se conserva como observación de patrón, no como vulnerabilidad demostrada. No revocar permisos en bloque.
+
+### O.3 Evaluación de los avisos de rendimiento
+
+No se aplicaron cambios. La lectura actual identificó:
+
+- **2 Auth RLS initplan:** las políticas de lectura de `solicitudes_gastos_vida` y `suscripciones_gastos_vida` llaman `auth.uid()`/`es_dm()` en la condición. El linter sugiere envolver funciones de sesión en una subconsulta escalar. Es una optimización de evaluación, no una corrección de autorización demostrada.
+- **1 índice duplicado en `asignaciones`:** `asignaciones_personaje_unico` repite el índice único por `personaje_id` que ya respalda la restricción `asignaciones_personaje_id_key`. El duplicado independiente no respalda una restricción. Puede evaluarse su retiro en una fase de mantenimiento, pero no es necesario para el cierre funcional.
+- **5 avisos de políticas permisivas múltiples:** tres combinan lectura pública de catálogo/parámetros con administración DM; dos son lecturas en `nominas_jugadores` y `pagos_dm`, donde la política “propietario o DM” ya incluye al DM y se superpone con otra política “solo DM”. La superposición es redundante en esos dos casos, pero no demuestra exposición no autorizada. No se consolidaron políticas.
+- **15 llaves foráneas sin índice de cobertura:** recomendación general de rendimiento. No se observó evidencia de lentitud ni se realizaron cambios de índices.
+
+Estas optimizaciones no bloquean el cierre de los flujos funcionales confirmados. Cualquier ajuste futuro debe prepararse como cambio acotado, revisar la intención de RLS y validar el flujo afectado antes de ejecutarlo en producción.
+
+## O.4 Mapa final de acción
+
+**Cerrado / verificado:** reglas económicas acordadas; flujos de vivienda y gastos revisados; contexto de personaje en la consola DM; clasificación de CogniCard y Neurodanzas en Programas; inventario estático de las 41 funciones del aviso; control técnico 1.7 actualizado.
+
+**Aceptado como limitación, no como tarea pendiente del código:** protección contra contraseñas filtradas no habilitada en el plan Free. El usuario decidió no subir de plan solo para este aviso.
+
+**Avisos no bloqueantes, sin cambios:** 41 avisos del patrón SECURITY DEFINER; 2 optimizaciones RLS; un índice duplicado; 5 superposiciones de políticas; 15 índices potenciales para llaves foráneas.
+
+**No ejecutar:** revocaciones masivas de funciones, alteraciones de RLS o eliminación de índices solo para reducir el contador del Advisor. No volver a ejecutar la migración histórica de clasificación de productos.
+
+**Cierre:** con la decisión de mantener el plan Free y aceptar esa limitación, no queda una corrección funcional demostrada pendiente en el alcance revisado. Los avisos restantes son patrones de lint/optimizaciones documentados; no requieren acción para considerar cerrado el proyecto funcional. Toda ampliación futura será una mejora nueva y no una reapertura automática de estos temas.
 

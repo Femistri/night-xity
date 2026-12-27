@@ -1,5 +1,5 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.4 
+**Versión:** 1.5 
 **Corte documental actualizado:** 27 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
@@ -571,6 +571,7 @@ Si esa revisión no encuentra un fallo, registrar la bandeja como verificada y c
 | 1.2 | 23 dic 2026 | Registro de verificación básica del movimiento global, migraciones de cargos DM y saldo negativo, cancelación de Reserva por inflación, commits recientes y auditoría de obligaciones/pagos por personaje. |
 | 1.3 | 23 dic 2026 | Revisión del historial del proyecto y actualización del corte de migraciones: se confirma que la reconciliación ya existía; se contrasta su rama histórica con el estado actual de `main` y las 36 migraciones aplicadas. |
 | 1.4 | 27 dic 2026 | Cierre de verificación de las reglas de mora/reactivación/gastos variables y de la persistencia del contexto y la navegación de la consola DM. Se registran evidencias y pendientes globales concretos, sin ejecutar cobros ni migraciones. |
+| 1.5 | 27 dic 2026 | Revisión de solo lectura de la bandeja de variables, clasificación de CogniCard/Neurodanzas en Supabase, estado actual de migraciones y avisos de seguridad/rendimiento. Sin cobros, escrituras ni cambios de permisos. |
 
 ---
 
@@ -697,4 +698,80 @@ No reabrir el cambio de contexto salvo que aparezca una captura o fallo nuevo qu
 5. Emitir el cierre global distinguiendo funciones operativas, verificaciones pendientes y diferencias históricas no bloqueantes. No llamar “terminado por completo” a una auditoría de seguridad si sus puntos de evidencia siguen abiertos.
 
 La recomendación de la sección J corresponde al corte del 23 de diciembre de 2026. Para el siguiente trabajo prevalece esta ruta M.4; las secciones anteriores se conservan como checkpoints históricos y no como una lista acumulativa de tareas vigentes.
+
+# ACTUALIZACIÓN DE CONTROL — 27 DICIEMBRE 2026 (CORTE GLOBAL)
+
+**Versión documental:** 1.5  
+**Estado consolidado a:** 27 de diciembre de 2026  
+**Alcance:** cierre de revisión de la bandeja de gastos variables, clasificación del inventario en Supabase, privilegios de funciones y avisos actuales. Todo el trabajo de esta actualización fue de lectura; no se ejecutaron cobros, no se insertaron solicitudes, no se cambiaron permisos y no se aplicaron migraciones.
+
+## N. Verificación final de implementación y pendientes globales
+
+### N.1 Clasificación de CogniCard y Neurodanzas
+
+**Estado: VERIFICADO EN SUPABASE.**
+
+La migración versionada `20261224000000_reclasificar_neurodanza_cognicards_a_programas.sql` contiene los identificadores `IMP-0007`, `IMP-0028` y `IMP-0029`. La consulta actual de solo lectura a `catalogo_productos` encontró:
+
+| ID | Producto | Categoría actual |
+|---|---|---|
+| IMP-0007 | CogniCard™ | Programas |
+| IMP-0028 | Neurodanza de Estudio | Programas |
+| IMP-0029 | Neurodanzas Ilegales | Programas |
+
+En las 26 fichas activas consultadas:
+- 0 conservan esos identificadores dentro de `ficha.inventario.implantes`.
+- 8 fichas tienen al menos uno de esos identificadores dentro de `ficha.inventario.programas`.
+
+Las capturas del usuario también muestran Neurodanza dentro de Programas en Citizen. El cambio de datos queda verificado en los tres niveles consultados: catálogo, inventario por ficha y presentación de Citizen.
+
+**Registro de migraciones:** Supabase conserva 36 migraciones aplicadas en su historial y no muestra la versión `20261224000000`. El usuario ejecutó el SQL en el editor de Supabase y la consulta actual confirma el estado resultante. No volver a ejecutar el archivo por rutina ni modificar manualmente el historial. La discrepancia de registro no cambia la clasificación ya verificada.
+
+### N.2 Bandeja global de gastos variables y propietario
+
+**Estado: CÓDIGO Y REGLA BACKEND REVISADOS; SIN SOLICITUD PARA PRUEBA VISUAL COMPLETA.**
+
+- La página DM consulta solicitudes pendientes de tipo variable para todos los personajes activos, ordenadas por fecha y con límite de 50.
+- Cada tarjeta usa el personaje asociado a `personaje_id`, identifica el gasto, muestra fecha e importe y ofrece APROBAR o RECHAZAR.
+- Aprobar llama a `resolver_solicitud_variable`, que delega en `_resolver_solicitud_gasto`. La función central valida sesión/rol de DM y estado pendiente.
+- Para tipo variable, la función registra el egreso en el libro económico y no crea una obligación periódica. El comportamiento corresponde a la regla acordada de cobro inmediato, sin mora y por evento.
+- Una consulta actual de solo lectura encontró **cero solicitudes variables pendientes**. No se creó ninguna solicitud artificial ni se aprobó un cargo para probar la interfaz.
+
+La falta de una solicitud pendiente impide confirmar en esta fecha una interacción visual con tarjeta real, pero no deja una función sin implementar ni una solicitud esperando resolución. Reabrir solo cuando exista una solicitud real y haya un fallo concreto.
+
+La lista de pagos directos globales también muestra propietario, obligación y saldo. El contexto del personaje activo se conserva en las capturas de costos de vida de Huitla coche y Juanelo.
+
+### N.3 Seguridad y rendimiento: estado actual de Supabase
+
+La lectura actual de los avisos del proyecto devuelve **seis hallazgos**, todos con nivel warning o info; no se reportó un hallazgo crítico:
+
+| Aviso | Categoría | Cantidad actual | Estado |
+|---|---|---:|---|
+| Protección contra contraseñas filtradas desactivada | Seguridad | 1 | Ajuste de Auth pendiente de decisión. |
+| Funciones SECURITY DEFINER ejecutables por authenticated | Seguridad | 41 | El aviso requiere inventario individual antes de aceptar o cambiar grants. |
+| Auth RLS initplan | Rendimiento | 2 | Advertencia de rendimiento; sin fallo funcional demostrado. |
+| Índice duplicado | Rendimiento | 1 | Advertencia de rendimiento; revisar antes de eliminar. |
+| Políticas permisivas múltiples | Rendimiento | 5 | Advertencia; no equivale por sí sola a exposición. |
+| Llaves foráneas sin índice | Rendimiento | 15 | Advertencia de rendimiento; no equivale por sí sola a corrupción. |
+
+Lectura de permisos actuales:
+- 41 funciones SECURITY DEFINER públicas permiten ejecución a `authenticated`.
+- 0 funciones SECURITY DEFINER públicas permiten ejecución a `anon`.
+- Las 2 funciones ejecutables por `anon` son funciones de trigger, no SECURITY DEFINER.
+
+En las funciones centrales inspeccionadas, las operaciones privilegiadas comprueban sesión y rol de DM directamente o delegan en una función central que lo comprueba. Esto incluye activación de costos por DM, pago directo DM y resolución de solicitudes variables. Esa inspección **no sustituye** un inventario y revisión de cada una de las 41 funciones; no revocar permisos en bloque ni declarar cerrada toda la auditoría de seguridad con esta muestra.
+
+La protección contra contraseñas filtradas sigue desactivada. Activarla es la recomendación de seguridad pendiente; debe registrarse como decisión de configuración antes de dar por cerrada esa parte. No se cambió Auth durante esta sesión.
+
+### N.4 Qué queda y qué no bloquea el cierre funcional
+
+**No queda pendiente una corrección funcional demostrada** en los flujos revisados de vivienda/costos, selección de personaje DM, pagos directos, reglas económicas ni clasificación de CogniCard/Neurodanza. No se encontraron solicitudes variables pendientes para procesar.
+
+**Pendientes de gobernanza y seguridad:**
+1. Decidir si se activa la protección contra contraseñas filtradas.
+2. Completar o aceptar documentadamente el inventario de las 41 funciones SECURITY DEFINER con acceso authenticated. No se requiere revocar en bloque: separar funciones administrativas con guardia interna, funciones de jugador con validación de propietario y helpers/funciones de trigger.
+3. Resolver o aceptar documentadamente los avisos de rendimiento de la tabla N.3, empezando por examinar su impacto. No borrar índices ni alterar políticas solo para hacer desaparecer el aviso.
+4. Mantener en la lista histórica la diferencia entre el SQL de reclasificación ejecutado desde el editor y las 36 migraciones registradas. No ejecutarlo de nuevo por rutina.
+
+**Criterio de cierre:** el sistema funcional puede considerarse cerrado en los flujos confirmados; el proyecto solo puede llamarse completamente cerrado, incluyendo seguridad, después de decidir la protección de contraseñas y documentar el alcance de los 41 avisos SECURITY DEFINER. Los avisos de rendimiento y la falta de una solicitud variable pendiente se mantienen como límites documentados, no como fallos funcionales demostrados.
 

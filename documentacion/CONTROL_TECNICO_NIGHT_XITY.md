@@ -1,5 +1,5 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.5 
+**Versión:** 1.6 
 **Corte documental actualizado:** 27 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
@@ -774,4 +774,42 @@ La protección contra contraseñas filtradas sigue desactivada. Activarla es la 
 4. Mantener en la lista histórica la diferencia entre el SQL de reclasificación ejecutado desde el editor y las 36 migraciones registradas. No ejecutarlo de nuevo por rutina.
 
 **Criterio de cierre:** el sistema funcional puede considerarse cerrado en los flujos confirmados; el proyecto solo puede llamarse completamente cerrado, incluyendo seguridad, después de decidir la protección de contraseñas y documentar el alcance de los 41 avisos SECURITY DEFINER. Los avisos de rendimiento y la falta de una solicitud variable pendiente se mantienen como límites documentados, no como fallos funcionales demostrados.
+
+
+
+---
+
+NIGHT XITY — CIERRE DE REVISIÓN DE SEGURIDAD (APÉNDICE A CONTROL 1.5)
+Fecha: 27 de diciembre de 2026
+Proyecto Supabase: mxolzgerwrzeqcfmsxaa
+Alcance: solo lectura. No se cambiaron funciones, permisos, migraciones ni ajustes de Auth.
+
+1. Funciones SECURITY DEFINER y alcance del aviso
+
+La consulta actual encontró 55 funciones SECURITY DEFINER en el esquema public. De ellas, 41 permiten EXECUTE al rol authenticated, que es el alcance exacto del aviso del linter; ninguna permite EXECUTE a anon. Las 14 restantes no son invocables por authenticated. Las funciones internas de trigger y servicio no se confundieron con RPC públicas.
+
+Se inspeccionaron las definiciones y las condiciones de acceso de las 41 funciones del aviso. Las rutas se agrupan así:
+- Funciones de Arquitecto/DM: verifican sesión y rol DM dentro de la función, normalmente mediante auth.uid() y es_dm() o comprobación equivalente del perfil.
+- Funciones de jugador: verifican sesión, rol de jugador y/o que el personaje o suscripción esté asociado a la cuenta que llama.
+- Cuatro funciones sin comprobación de sesión propia: activar_vivienda_predeterminada delega en activar_servicio_gasto, que valida la asignación; resolver_solicitud_evento y resolver_solicitud_variable delegan en _resolver_solicitud_gasto, que valida sesión y DM; proximo_cobro_vivienda solo calcula una fecha y no modifica datos.
+
+Las funciones inspeccionadas tienen search_path fijado: 53 usan search_path vacío, una usa pg_catalog y una usa public. realizar_compra usa public, pero no concede EXECUTE a authenticated ni a anon en el estado actual. No se encontró una función SECURITY DEFINER expuesta a anon.
+
+Conclusión del aviso: los 41 RPC están expuestos intencionalmente a sesiones autenticadas y se apoyan en controles internos de DM, rol o propiedad, o en delegación a una función central protegida. El linter detecta el patrón SECURITY DEFINER accesible a authenticated, no demuestra por sí solo una vulnerabilidad. No revocar EXECUTE en bloque: eso rompería los flujos del sitio. Esta es una inspección estática de definiciones y permisos, no una prueba de penetración ni una garantía contra todos los errores de lógica.
+
+2. Protección frente a contraseñas filtradas
+
+Supabase reporta que la protección contra contraseñas filtradas está desactivada. No existe en las herramientas disponibles una operación para cambiar este ajuste de Auth, y no se modificó desde la sesión. Queda una decisión de configuración: activarla en Supabase Auth. Al activarla, Auth rechazará contraseñas conocidas como comprometidas en los flujos de alta/cambio/reset que correspondan. Hasta que el propietario la active, este aviso sigue abierto.
+
+3. Estado de cierre
+
+- El inventario de permisos que originan el aviso de 41 funciones quedó realizado en lectura y documentado arriba.
+- No se recomienda quitar permisos masivamente; no se observó ejecución para anon.
+- La protección contra contraseñas filtradas continúa pendiente de activación manual en Supabase Auth.
+- Los avisos de rendimiento (2 initplan de RLS, 1 índice duplicado, 5 políticas permisivas múltiples y 15 llaves foráneas sin índice) no fueron modificados. Requieren análisis de impacto separado antes de cualquier cambio.
+- No se ejecutaron cobros, no se crearon solicitudes y no se aplicaron SQL ni migraciones.
+
+Referencias:
+- Supabase Password Security: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- Supabase Database Linter, aviso authenticated SECURITY DEFINER: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 

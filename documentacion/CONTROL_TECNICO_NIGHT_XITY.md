@@ -1,5 +1,5 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.7 
+**Versión:** 1.8 
 **Corte documental actualizado:** 27 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
@@ -855,3 +855,39 @@ Estas optimizaciones no bloquean el cierre de los flujos funcionales confirmados
 
 **Cierre:** con la decisión de mantener el plan Free y aceptar esa limitación, no queda una corrección funcional demostrada pendiente en el alcance revisado. Los avisos restantes son patrones de lint/optimizaciones documentados; no requieren acción para considerar cerrado el proyecto funcional. Toda ampliación futura será una mejora nueva y no una reapertura automática de estos temas.
 
+
+---
+
+# ACTUALIZACIÓN DE CONTROL — 27 DICIEMBRE 2026 (VERSIÓN 1.8)
+
+Esta actualización incorpora la regla confirmada de mora por cada plazo vencido y los resultados de las verificaciones de mora y autorización DM de viviendas.
+
+## P.1 Fase 1 — mora por ciclo: confirmada según aclaración del usuario
+
+El usuario confirmó la regla acordada: se aplica 66% en cada nuevo plazo vencido sobre el saldo que queda pendiente. Ejemplo: 100.00 CORPOS pasa a 166.00 en el primer plazo vencido y a 275.56 en el segundo (166.00 × 1.66).
+
+La lectura de `procesar_cobros_periodicos()` coincide con la regla. Para una obligación abierta, procesa los ciclos vencidos en orden y llama a `aplicar_mora_obligacion()` para cada fecha de ciclo. Esa función calcula 66% del saldo actual incluyendo la mora acumulada y restando pagos aprobados. La restricción `(obligacion_id, ciclo_mora_en)` evita registrar dos veces la misma fecha de ciclo, y permite el siguiente recargo al llegar al siguiente plazo.
+
+La consulta de solo lectura encontró obligaciones con 2 a 6 ciclos de mora registrados; este patrón es compatible con la regla confirmada. No es evidencia de duplicación dentro de un mismo ciclo. El job `cron.job` número 1 está activo con calendario `0 14 * * *` y comando `select public.procesar_cobros_vivienda();`; la función delega en el procesador periódico. No se ejecutó el job ni se generaron cargos durante la auditoría.
+
+**Estado:** fase 1 verificada según la regla aclarada por el usuario. El cálculo de ejemplo se comprobó sin modificar datos. No pausar el job por esta causa.
+
+## P.2 Fase 3 — excepciones VIV-001/VIV-002: verificada
+
+La consulta actual encontró seis personajes asignados con vivienda activa VIV-001 o VIV-002. Cinco tienen una solicitud de `cambio_vivienda` con estado `aprobada`, revisada por un perfil con rol `dm`. La sexta, Juanelo, tiene `activado_por` asociado a un perfil con rol `dm`. Las dos filas adicionales con VIV-001 corresponden a PNJ sin asignación de jugador y no forman parte de las seis excepciones del mapa.
+
+**Estado:** la autorización DM para las seis excepciones queda confirmada en los registros actuales. No se cambió ninguna vivienda ni se generó cargo.
+
+## P.3 Estado corregido del cierre global
+
+- Fase 1: verificada; la mora del 66% en cada nuevo plazo vencido y sobre saldo pendiente coincide con la regla confirmada.
+- Fase 2: contexto compartido del personaje y los flujos revisados confirmados. La interacción visual de una tarjeta variable real no pudo repetirse porque no había una solicitud pendiente; no crear datos para probar.
+- Fase 3: verificada; las seis excepciones tienen registro de autorización DM.
+- Fase 4: revisión documentada; protección contra contraseñas filtradas aceptada como limitación del plan Free. El Advisor conserva sus 42 avisos (41 SECURITY DEFINER y 1 Auth); no revocar permisos en bloque.
+- Fase 5: checkpoint 1.7 publicado; la reclasificación manual permanece documentada y no debe repetirse.
+
+
+
+
+
+**Criterio de cierre:** al publicar este corte, las cinco fases quedan verificadas al alcance de la evidencia disponible y no queda una corrección funcional conocida pendiente. Los límites aceptados son: el Advisor conserva el aviso de contraseñas filtradas por el plan Free; la interfaz de una solicitud variable real se confirmará cuando haya una pendiente; y las recomendaciones de rendimiento no se cambian sin una necesidad demostrada. Ninguno requiere reabrir los flujos ya confirmados.

@@ -1,6 +1,6 @@
 # NIGHT XITY — DOCUMENTO DE CONTROL TÉCNICO
-**Versión:** 1.3 
-**Corte documental actualizado:** 23 de diciembre de 2026  
+**Versión:** 1.4 
+**Corte documental actualizado:** 27 de diciembre de 2026  
 **Proyecto:** Cyberpunk programación / Night Xity  
 **Repositorio único:** `Femistri/night-xity`  
 **Supabase:** `mxolzgerwrzeqcfmsxaa`
@@ -570,6 +570,7 @@ Si esa revisión no encuentra un fallo, registrar la bandeja como verificada y c
 | 1.1 | 20 dic 2026 | Integración del contexto de Consola DM, capturas de organización y ruta inicial de reorganización. |
 | 1.2 | 23 dic 2026 | Registro de verificación básica del movimiento global, migraciones de cargos DM y saldo negativo, cancelación de Reserva por inflación, commits recientes y auditoría de obligaciones/pagos por personaje. |
 | 1.3 | 23 dic 2026 | Revisión del historial del proyecto y actualización del corte de migraciones: se confirma que la reconciliación ya existía; se contrasta su rama histórica con el estado actual de `main` y las 36 migraciones aplicadas. |
+| 1.4 | 27 dic 2026 | Cierre de verificación de las reglas de mora/reactivación/gastos variables y de la persistencia del contexto y la navegación de la consola DM. Se registran evidencias y pendientes globales concretos, sin ejecutar cobros ni migraciones. |
 
 ---
 
@@ -639,4 +640,61 @@ La reconciliación del 13 de diciembre ya había clasificado los archivos de inv
 - La diferencia actual se registra como un **nuevo corte**: 36 aplicadas, 25 archivos en `main`, 17 coincidencias exactas, cuatro pares con versión distinta, 13 fuentes antiguas localizadas en la rama de reconciliación y dos SQL históricos que siguen sin localizarse.
 - Este corte ya quedó añadido a la copia local de este documento de control como sección L. El informe de GitHub conserva el corte histórico del 13 de diciembre. Si se actualiza ese informe en GitHub, integrar solo este cambio documental mediante el procedimiento acordado; no fusionar la rama completa, no renombrar versiones para forzar coincidencias y no aplicar migraciones.
 - Toda recuperación futura de los dos SQL ausentes requiere una fuente histórica verificable. Una definición reconstruida desde la base viva se debe etiquetar como snapshot, nunca como migración original.
+
+# ACTUALIZACIÓN DE CONTROL — 27 DICIEMBRE 2026
+
+**Versión documental:** 1.4  
+**Estado consolidado a:** 27 de diciembre de 2026  
+**Alcance:** reglas económicas acordadas; verificación final de navegación y contexto de personaje en la consola DM; identificación de pendientes globales todavía abiertos. Esta actualización no ejecutó cobros, no modificó datos de juego y no aplicó migraciones.
+
+## M. Checkpoint de cierre de fases 1–3
+
+### M.1 Reglas económicas confirmadas
+
+El usuario confirmó como reglas del sistema:
+
+- Mora del **66% por cada factura vencida**.
+- Al reactivar un servicio, se paga deuda, mora y reconexión. La cuota normal se cobra en el siguiente ciclo.
+- Los gastos variables aprobados se cobran de inmediato, no generan mora y son de un solo cobro por evento.
+
+La revisión de solo lectura del flujo y las funciones disponibles confirmó la correspondencia general con estas reglas: la mora se procesa por obligación/ciclo; la reactivación no incorpora la cuota regular al cargo de reactivación y programa el siguiente ciclo; los gastos variables aprobados registran un cargo inmediato sin crear una obligación periódica. Se conserva la restricción de no volver a aplicar mora al mismo ciclo. No se editaron funciones SQL ni se ejecutaron operaciones económicas durante esta revisión.
+
+### M.2 Contexto y navegación de la consola DM
+
+**Estado: VERIFICADO EN LA VISTA PUBLICADA POR CAPTURAS DEL USUARIO.**
+
+- La consola usa un selector central de personaje para el contexto activo.
+- Se retiró el selector duplicado de la sección de costos de vida; esa sección muestra el personaje del contexto central.
+- Al cambiar de personaje, la restauración espera a que la herramienta se encuentre cargada en el espacio de trabajo antes de reabrirla. También restaura detalles abiertos y posición de desplazamiento.
+- La captura de la vista de costos de vida para Huitla coche muestra el panel abierto y el contexto de Huitla.
+- La captura posterior para Juanelo muestra el mismo panel abierto y el contexto actualizado a Juanelo.
+- Las solicitudes de pago y los pagos directos siguen presentando el personaje y la obligación afectados y conservan sus RPC/validaciones. No se hicieron aprobaciones ni pagos reales como parte de esta fase.
+
+No reabrir el cambio de contexto salvo que aparezca una captura o fallo nuevo que demuestre que el panel no se conserva o que el contexto no coincide con el personaje visible.
+
+### M.3 Estado global al corte
+
+**Cerrado o verificado en el alcance de este checkpoint:**
+
+- Reglas económicas de mora, reactivación y gastos variables confirmadas y cotejadas con la implementación disponible.
+- Contexto compartido de personaje y restauración del panel de costos de vida comprobados visualmente.
+- Reubicación de Neurodanza a Programas visible en Citizen para una ficha que la posee; la ficha de Huitla muestra cero programas. Esto confirma la clasificación/posesión mostrada en esas capturas, no una auditoría integral de todos los personajes ni de cada fila de inventario.
+- Los flujos y migraciones previamente registrados en las secciones H y L conservan su estado histórico. Esta actualización no vuelve a ejecutarlos ni afirma pruebas nuevas sobre ellos.
+
+**Pendientes concretos que siguen abiertos:**
+
+1. Verificar en la bandeja global de variables una solicitud existente de otro personaje: propietario correcto y opciones de aprobar/rechazar visibles. No crear ni aprobar solicitudes para probar.
+2. Revisar si el propietario queda suficientemente claro en cada renglón de obligaciones para la persona que lo consulta. La separación por personaje ya fue verificada en el checkpoint previo; esta es una comprobación de claridad visual.
+3. Cerrar el registro de seguridad pendiente de la sección 5: delimitar funciones/RPC y permisos que fueron revisados, protección de contraseñas filtradas y advertencias que se aceptan o requieren acción. No cambiar ajustes de seguridad sin una decisión explícita.
+4. Mantener como pendiente documental no bloqueante la localización de los dos SQL históricos mencionados en L.5. No reconstruirlos como migraciones originales, no ejecutarlos y no fusionar la rama histórica para resolver esta diferencia.
+
+### M.4 Siguiente ruta de cierre
+
+1. Comprobar en modo lectura la bandeja global de variables con una solicitud ya existente, si la hay.
+2. Confirmar si el renglón de obligaciones identifica claramente al personaje propietario; solo proponer un ajuste si la vista deja una ambigüedad real.
+3. Terminar el registro de seguridad con evidencia actual y alcance explícito.
+4. Hacer una pasada final de coherencia entre este documento, los commits publicados y el estado conocido de Supabase. No volver a probar cobros ni ejecutar migraciones ya aplicadas.
+5. Emitir el cierre global distinguiendo funciones operativas, verificaciones pendientes y diferencias históricas no bloqueantes. No llamar “terminado por completo” a una auditoría de seguridad si sus puntos de evidencia siguen abiertos.
+
+La recomendación de la sección J corresponde al corte del 23 de diciembre de 2026. Para el siguiente trabajo prevalece esta ruta M.4; las secciones anteriores se conservan como checkpoints históricos y no como una lista acumulativa de tareas vigentes.
 

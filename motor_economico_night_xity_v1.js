@@ -45,14 +45,23 @@ const MotorEconomico = {
             }
         }
 
+        const programasReclasificados = new Set(["IMP-0007", "IMP-0028", "IMP-0029"]);
+        const implantes = [];
+        const programas = [...(inventarioBase.programas || [])];
+
+        for (const id of (inventarioBase.implantes || [])) {
+            if (programasReclasificados.has(String(id))) programas.push(id);
+            else implantes.push(id);
+        }
+
         return {
             ciudadano: ciudadano.identidad?.nombre_clave || null,
             saldo_inicial: saldoInicial,
             saldo_actual: saldoActual,
             movimientos,
             inventario: {
-                implantes: [...(inventarioBase.implantes || [])],
-                programas: [...(inventarioBase.programas || [])],
+                implantes,
+                programas,
                 armas: [...(inventarioBase.armas || [])],
                 accesorios: [...(inventarioBase.accesorios || [])],
                 blindajes: [...(inventarioBase.blindajes || [])],
@@ -235,3 +244,4 @@ const MotorEconomico = {
         return moraCentavos / 100;
     }
 };
+

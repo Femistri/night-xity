@@ -5805,13 +5805,34 @@ cargarDatosCitizenNet();
  sessionStorage.removeItem(key);
  try {
   const state = JSON.parse(saved);
-  if (state.tool) document.querySelector('[data-tool="' + CSS.escape(state.tool) + '"]')?.click();
-  const restore = () => {
-   (state.openDetailIds || []).forEach(id => { const details=document.getElementById(id); if(details)details.open=true; });
+  const startedAt = Date.now();
+  const restoreDetailsAndScroll = () => {
+   (state.openDetailIds || []).forEach(id => {
+    const details = document.getElementById(id);
+    if (details) details.open = true;
+   });
    window.scrollTo({ top: Number(state.scrollY) || 0, behavior: "instant" });
   };
-  requestAnimationFrame(() => requestAnimationFrame(restore));
-  setTimeout(restore, 350);
+  const restoreWhenReady = () => {
+   const workspace = document.getElementById("dm-console-workspace");
+   const target = state.tool ? document.getElementById(state.tool) : null;
+   const button = state.tool
+    ? document.querySelector('[data-tool="' + CSS.escape(state.tool) + '"]')
+    : null;
+   if (!state.tool || (workspace && target && workspace.contains(target) && button)) {
+    if (button) button.click();
+    restoreDetailsAndScroll();
+    requestAnimationFrame(restoreDetailsAndScroll);
+    return;
+   }
+   if (Date.now() - startedAt < 15000) {
+    setTimeout(restoreWhenReady, 100);
+   } else {
+    console.warn("La consola DM tardó demasiado en cargar; se restauró el desplazamiento disponible.");
+    restoreDetailsAndScroll();
+   }
+  };
+  restoreWhenReady();
  } catch (error) {
   console.warn("No se pudo restaurar la vista de consola DM.", error);
  }

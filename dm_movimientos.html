@@ -622,7 +622,12 @@ header nav button:disabled {
 #dm-direct-charge-panel select,#dm-direct-charge-panel input{display:block;width:min(100%,560px);min-height:38px;margin-bottom:10px}
 #dm-direct-charge-panel button,#dm-jump-to-cost-management{min-height:40px;margin:8px 8px 4px 0;padding:9px 14px;border:1px solid #00ff9c;background:transparent;color:#00ff9c;cursor:pointer}
 #dm-direct-charge-panel button:hover,#dm-jump-to-cost-management:hover{background:#00ff9c;color:#0b0d0e}
-        #dm-living-costs-panel .dm-living-cost-action { margin: 30px 0 22px; padding: 20px; border: 1px solid #00ff9c; background: rgba(0,255,156,.07); }        #dm-activate-living-cost-group { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:14px 22px; border:2px solid #00ff9c; background:#00ff9c; color:#07100c; font:700 14px Arial,Helvetica,sans-serif; letter-spacing:1px; line-height:1.3; text-align:center; text-transform:uppercase; cursor:pointer; }        #dm-activate-living-cost-group:hover, #dm-activate-living-cost-group:focus-visible { background:#baffdf; outline:3px solid rgba(0,255,156,.35); outline-offset:3px; }        #dm-activate-living-cost-group:disabled { opacity:.55; cursor:not-allowed; }        #dm-living-costs-panel .dm-living-cost-action p { margin:12px 0 0; color:#b5c2bc; font-size:13px; line-height:1.5; }    </style>
+        #dm-living-costs-panel .dm-living-cost-action { margin: 30px 0 22px; padding: 20px; border: 1px solid #00ff9c; background: rgba(0,255,156,.07); }        #dm-activate-living-cost-group { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:14px 22px; border:2px solid #00ff9c; background:#00ff9c; color:#07100c; font:700 14px Arial,Helvetica,sans-serif; letter-spacing:1px; line-height:1.3; text-align:center; text-transform:uppercase; cursor:pointer; }        #dm-activate-living-cost-group:hover, #dm-activate-living-cost-group:focus-visible { background:#baffdf; outline:3px solid rgba(0,255,156,.35); outline-offset:3px; }        #dm-activate-living-cost-group:disabled { opacity:.55; cursor:not-allowed; }        #dm-living-costs-panel .dm-living-cost-action p { margin:12px 0 0; color:#b5c2bc; font-size:13px; line-height:1.5; }    /* Jerarquía visual del historial económico: cada nivel anidado queda sangrado. */
+#citizen-economic-panel #citizen-history-panel details {
+    margin-left: 18px;
+}
+
+</style>
 
 </head>
 
@@ -5823,5 +5828,6 @@ cargarDatosCitizenNet();
 </script>
 </body>
 </html>
+
 
 

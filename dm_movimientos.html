@@ -783,9 +783,7 @@ header nav button:disabled {
 </details>
 <details id="dm-living-costs-panel" hidden>
     <summary>ACTIVAR Y ADMINISTRAR COSTOS DE VIDA // ARQUITECTO</summary>
-    <p>Todos los servicios, viviendas y acciones de esta sección corresponden al personaje que selecciones aquí. Verifica su identidad antes de activar, pausar o cancelar cualquier costo.</p>
-    <label for="dm-living-cost-character-selector">PERSONAJE CUYOS COSTOS VAS A ADMINISTRAR</label>
-    <select id="dm-living-cost-character-selector" class="value"></select>
+    <p>Todos los servicios, viviendas y acciones de esta sección corresponden al personaje activo indicado en el contexto superior de la consola. Verifica su identidad antes de activar, pausar o cancelar cualquier costo.</p>
     <div id="dm-living-cost-character-context" class="item-info" role="status" aria-live="polite"></div>
     <p>Selecciona los servicios y, si corresponde, una primera vivienda. La consola del Arquitecto permite registrar los cargos aunque el saldo termine negativo; la selección se valida antes de procesarla.</p>
     <div id="dm-initial-housing-panel" class="item" hidden>
@@ -2210,7 +2208,11 @@ selectorCitizen.addEventListener("change", async () => {
         return;
     }
     localStorage.setItem(clavePersonajeActivo, selectorCitizen.value);
-    location.reload();
+    if (typeof window.nightXityReloadConsolePreservingState === "function") {
+        window.nightXityReloadConsolePreservingState();
+    } else {
+        location.reload();
+    }
 });
 
 const panelVivienda = document.getElementById("citizen-housing-status");
@@ -3350,20 +3352,9 @@ if (esDM) {
     const panelViviendaInicial = document.getElementById("dm-initial-housing-panel");
     const botonGrupo = document.getElementById("dm-activate-living-cost-group");
     const mensajeGrupo = document.getElementById("dm-living-cost-message");
-    const selectorPersonajeCostos = document.getElementById("dm-living-cost-character-selector");
     const contextoPersonajeCostos = document.getElementById("dm-living-cost-character-context");
     const nombrePersonajeCostos = etiquetaPersonaje(personajeActivo);
-    selectorPersonajeCostos.replaceChildren();
-    personajesAsignados.forEach(personaje => {
-        selectorPersonajeCostos.add(new Option(etiquetaPersonaje(personaje), personaje.id));
-    });
-    selectorPersonajeCostos.value = personajeActivo.id;
     contextoPersonajeCostos.textContent = `PERSONAJE ACTIVO: ${nombrePersonajeCostos} · TODAS LAS OPERACIONES DE ESTA SECCIÓN SE APLICAN A ESTA FICHA.`;
-    selectorPersonajeCostos.addEventListener("change", () => {
-        if (!selectorPersonajeCostos.value) return;
-        localStorage.setItem(clavePersonajeActivo, selectorPersonajeCostos.value);
-        location.reload();
-    });
     panelCostosDM.hidden = false;
 
     const gastosPeriodicosObligatoriosDM = (gastosVida.gastos_obligatorios || [])
